@@ -63,9 +63,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "سند — مشكلتك توصل للمكان الصح" },
-      { name: "description", content: "سند يساعد الطلاب على الوصول لمناديب الدفعة والإجراءات الموثّقة بسرعة ووضوح." },
-      { property: "og:title", content: "سند — مشكلتك توصل للمكان الصح" },
+      { title: "HeyLeader — مشكلتك توصل للمكان الصح" },
+      { name: "description", content: "HeyLeader يساعد الطلاب على الوصول لمناديب الدفعة والإجراءات الموثّقة بسرعة ووضوح." },
+      { property: "og:title", content: "HeyLeader — مشكلتك توصل للمكان الصح" },
       { property: "og:description", content: "إجابة فورية، إرشاد موثّق، ومندوب يعرف دفعتك." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

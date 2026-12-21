@@ -34,7 +34,7 @@ export default function HeroNetwork() {
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    const material = new THREE.PointsMaterial({ color: 0x15152f, size: 0.075, transparent: true, opacity: 0.72 });
+    const material = new THREE.PointsMaterial({ color: 0x092328, size: 0.075, transparent: true, opacity: 0.72 });
     const points = new THREE.Points(geometry, material);
     scene.add(points);
 
@@ -44,7 +44,7 @@ export default function HeroNetwork() {
       new THREE.Vector3(0, 0, 0),
       new THREE.Vector3(2.4, 0, 0),
     ]);
-    const lineMaterial = new THREE.LineBasicMaterial({ color: 0x9cbf25, transparent: true, opacity: 0 });
+    const lineMaterial = new THREE.LineBasicMaterial({ color: 0x8bbb92, transparent: true, opacity: 0 });
     const lines = new THREE.LineSegments(lineGeometry, lineMaterial);
     scene.add(lines);
 

@@ -188,14 +188,14 @@ function StudentApp() {
           <header className="flex items-center gap-3 border-b px-5 py-4">
             <span className="grid size-10 place-items-center rounded-full bg-lime text-lime-foreground"><Sparkles className="size-5" /></span>
             <div>
-              <h1 className="font-semibold">{pick("مساعد سند الذكي", "Sanad AI assistant")}</h1>
+              <h1 className="font-semibold">{pick("مساعد HeyLeader الذكي", "HeyLeader AI assistant")}</h1>
               <p className="text-xs text-success">{pick("متاح للمساعدة", "Available")}</p>
             </div>
           </header>
           <div className="flex-1 space-y-4 overflow-y-auto px-4 py-6 sm:px-6" aria-live="polite">
             {messages.map((message, index) => (
               <div key={`${message.role}-${message.id}-${index}`} className={message.role === "student" ? "ms-auto max-w-[85%]" : "me-auto max-w-[90%]"}>
-                {message.role === "ai" && <p className="mb-2 text-xs font-semibold text-muted-foreground">{pick("سند", "Sanad")}</p>}
+                {message.role === "ai" && <p className="mb-2 text-xs font-semibold text-muted-foreground">{pick("HeyLeader", "HeyLeader")}</p>}
                 {message.role === "rep" && <p className="mb-2 text-xs font-semibold text-muted-foreground">{pick("مندوب الدفعة", "Cohort representative")}</p>}
                 <div className={message.role === "student"
                   ? "rounded-3xl rounded-ee-sm bg-primary px-4 py-3 text-sm leading-7 text-primary-foreground"

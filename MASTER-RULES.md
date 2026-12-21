@@ -2,7 +2,7 @@
 (Use it as Project Instructions / Knowledge / first message. The prompts in /prompts say "skill" — that means the section with the same name below.)
 
 ## What we're building (demo)
-"Sanad" (working name): a website where students send problems to their cohort reps (مناديب الدفعة). An AI triages each problem and answers instantly with ONE decision:
+"HeyLeader" (working name): a website where students send problems to their cohort reps (مناديب الدفعة). An AI triages each problem and answers instantly with ONE decision:
 1. already_in_progress → "شغالين على حلها وهنبلغكم في أقرب وقت" / "We're working on it and will notify you soon"
 2. route_to → exactly where to go / who / steps (ONLY from verified directory data)
 3. escalate_urgent → reps notified immediately

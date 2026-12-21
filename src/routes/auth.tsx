@@ -119,8 +119,8 @@ function AuthPage() {
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "تسجيل الدخول — سند" },
-      { name: "description", content: "اختر دورًا تجريبيًا للدخول إلى سند." },
+      { title: "تسجيل الدخول — HeyLeader" },
+      { name: "description", content: "اختر دورًا تجريبيًا للدخول إلى HeyLeader." },
     ],
   }),
   component: AuthPage,

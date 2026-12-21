@@ -33,10 +33,10 @@ function DemoGuide() {
 
 export const Route = createFileRoute("/demo-script")({
   head: () => ({ meta: [
-    { title: "دليل تجربة سند" },
-    { name: "description", content: "خمس مشاكل تجريبية توضح قرارات الفرز الذكي في سند." },
-    { property: "og:title", content: "دليل تجربة سند" },
-    { property: "og:description", content: "جرّب قرارات سند الخمسة ببيانات وهمية." },
+    { title: "دليل تجربة HeyLeader" },
+    { name: "description", content: "خمس مشاكل تجريبية توضح قرارات الفرز الذكي في HeyLeader." },
+    { property: "og:title", content: "دليل تجربة HeyLeader" },
+    { property: "og:description", content: "جرّب قرارات HeyLeader الخمسة ببيانات وهمية." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }),

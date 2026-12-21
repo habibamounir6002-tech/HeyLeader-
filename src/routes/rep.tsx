@@ -118,7 +118,7 @@ function RepresentativeApp() {
               <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
                 {selected.messages.map((message, index) => (
                   <div key={`${message.role}-${message.id}-${index}`} className={message.role === "student" ? "ms-auto max-w-[85%]" : "me-auto max-w-[85%]"}>
-                    <p className="mb-1 text-xs text-muted-foreground">{message.role === "student" ? pick("الطالب", "Student") : message.role === "rep" ? pick("أنت", "You") : pick("سند", "Sanad")}</p>
+                    <p className="mb-1 text-xs text-muted-foreground">{message.role === "student" ? pick("الطالب", "Student") : message.role === "rep" ? pick("أنت", "You") : pick("HeyLeader", "HeyLeader")}</p>
                     <div className={
                       message.role === "student"
                         ? "rounded-2xl bg-primary px-4 py-3 text-sm text-primary-foreground"

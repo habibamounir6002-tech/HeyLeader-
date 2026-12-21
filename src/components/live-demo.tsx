@@ -28,7 +28,7 @@ export function LiveDemo() {
               {pick("مش مجرد رد ذكي. قرار واضح.", "Not just a smart reply. A clear decision.")}
             </h2>
             <p className="mt-5 max-w-md text-navy-foreground/65">
-              {pick("جرّب خمس مشاكل مختلفة وشوف كيف يتصرف سند بدون اختلاق معلومات.", "Try five different problems and see how Sanad responds without inventing information.")}
+              {pick("جرّب خمس مشاكل مختلفة وشوف كيف يتصرف HeyLeader بدون اختلاق معلومات.", "Try five different problems and see how HeyLeader responds without inventing information.")}
             </p>
             <div className="mt-8 flex flex-wrap gap-2">
               {examples.map((item, index) => {
@@ -49,8 +49,8 @@ export function LiveDemo() {
           <div className="rounded-3xl bg-background p-4 text-foreground shadow-2xl sm:p-6">
             <div className="flex items-center justify-between border-b pb-4">
               <div className="flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-full bg-lime font-bold text-lime-foreground">س</span>
-                <div><p className="text-sm font-semibold">{pick("مساعد سند", "Sanad assistant")}</p><p className="text-xs text-muted-foreground">{pick("يرد فورًا", "Answers instantly")}</p></div>
+                <span className="grid size-10 place-items-center rounded-full bg-lime font-bold text-lime-foreground">H</span>
+                <div><p className="text-sm font-semibold">{pick("مساعد HeyLeader", "HeyLeader assistant")}</p><p className="text-xs text-muted-foreground">{pick("يرد فورًا", "Answers instantly")}</p></div>
               </div>
               <span className="flex items-center gap-1 text-xs text-success"><Check className="size-3" />{pick("متصل", "Online")}</span>
             </div>

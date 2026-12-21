@@ -1,4 +1,4 @@
-# Sanad AI Assistant
+# HeyLeader
 
 https://github.com/TheSeifDev/sanad.git 
 and prompts here 

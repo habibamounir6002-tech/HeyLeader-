@@ -61,7 +61,7 @@ export function LandingPage() {
         <div className="container-sanad flex h-20 items-center justify-between">
           <Brand />
           <nav className="hidden items-center gap-7 text-sm md:flex" aria-label={pick("التنقل الرئيسي", "Main navigation")}>
-            <a href="#problem" className="hover:text-muted-foreground">{pick("لماذا سند", "Why Sanad")}</a>
+            <a href="#problem" className="hover:text-muted-foreground">{pick("لماذا HeyLeader", "Why HeyLeader")}</a>
             <a href="#how" className="hover:text-muted-foreground">{pick("كيف يعمل", "How it works")}</a>
             <a href="#reps" className="hover:text-muted-foreground">{pick("للمناديب", "For reps")}</a>
             <a href="#faq" className="hover:text-muted-foreground">{pick("الأسئلة", "FAQ")}</a>
@@ -79,13 +79,13 @@ export function LandingPage() {
           <div className="absolute inset-y-20 end-0 -z-10 w-1/2 bg-lime/20 blur-3xl md:hidden" />
           <div className="container-sanad relative">
             <div className="hero-copy max-w-4xl">
-              <div className="inline-flex items-center gap-2 rounded-full border bg-card/70 px-3 py-1.5 text-xs backdrop-blur"><span className="size-2 rounded-full bg-success animate-pulse-soft" />{pick("لكل دفعة، سند واحد", "One Sanad for every cohort")}</div>
+              <div className="inline-flex items-center gap-2 rounded-full border bg-card/70 px-3 py-1.5 text-xs backdrop-blur"><span className="size-2 rounded-full bg-success animate-pulse-soft" />{pick("لكل دفعة، HeyLeader واحد", "One HeyLeader for every cohort")}</div>
               <h1 className="mt-7 text-balance-ar text-[clamp(3.4rem,8.5vw,7.7rem)] font-semibold leading-[0.98] tracking-[-0.04em]">
                 {pick("مشكلتك مش محتاجة", "Your problem should not")}<br />
                 <span className="text-muted-foreground">{pick("لف ودوران.", "need the runaround.")}</span>
               </h1>
               <p className="mt-8 max-w-xl text-lg leading-8 text-muted-foreground sm:text-xl">
-                {pick("اكتبها مرة. سند يجيب لك إجابة فورية، يدلك على المكان الصح، أو يوصلها لمندوب دفعتك.", "Write it once. Sanad gives an instant answer, points you to the right place, or sends it to your cohort rep.")}
+                {pick("اكتبها مرة. HeyLeader يجيب لك إجابة فورية، يدلك على المكان الصح، أو يوصلها لمندوب دفعتك.", "Write it once. HeyLeader gives an instant answer, points you to the right place, or sends it to your cohort rep.")}
               </p>
               <div className="mt-9 flex flex-wrap items-center gap-3">
                 <Button asChild size="lg" className="h-13 rounded-full px-7"><Link to="/auth">{pick("احكي مشكلتك", "Tell us your problem")}<ArrowUpLeft className="rtl-flip" /></Link></Button>
