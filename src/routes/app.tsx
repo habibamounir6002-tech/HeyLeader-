@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, Paperclip, Send, Sparkles } from "lucide-react";
+import { AlertTriangle, Send, Sparkles } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -76,11 +76,6 @@ function StudentApp() {
     isDemo: true,
     preferredLanguage: "ar" as const,
   };
-  const tickets = [
-    { id: "1", title: pick("نتيجة قواعد البيانات لسه مظهرتش", "Database grades have not appeared yet"), details: pick("النتيجة غير موجودة في صفحتي حتى الآن.", "The grade is not available in my page yet."), status: "in_progress" as const },
-    { id: "2", title: pick("أين أقدم تظلم درجات؟", "Where do I appeal a grade?"), details: pick("أريد مراجعة درجة مادة قواعد البيانات.", "I want to appeal my database course grade."), status: "triaged" as const },
-  ];
-
   function sendMessage() {
     const text = draft.trim();
     if (!text || createThread.isPending) return;
@@ -94,7 +89,7 @@ function StudentApp() {
         <aside className="hidden rounded-3xl border bg-card p-4 xl:block">
           <div className="flex items-center justify-between">
             <p className="font-semibold">{pick("مشاكلي", "My tickets")}</p>
-            <span className="rounded-full bg-secondary px-2 py-1 text-xs">{threads.length + tickets.length}</span>
+            <span className="rounded-full bg-secondary px-2 py-1 text-xs">{threads.length}</span>
           </div>
           <div className="mt-4 space-y-2">
             <button
@@ -124,21 +119,6 @@ function StudentApp() {
               </button>
             ))}
             {threadsQuery.isLoading && <p className="px-1 py-2 text-xs text-muted-foreground">{pick("جارٍ التحميل…", "Loading…")}</p>}
-            {tickets.map((ticket) => (
-              <button
-                key={ticket.id}
-                type="button"
-                onClick={() => {
-                  setComposing(true);
-                  setActiveId(null);
-                  setDraft(ticket.details);
-                }}
-                className="w-full rounded-2xl border p-3 text-start hover:bg-secondary"
-              >
-                <p className="line-clamp-2 text-sm font-medium">{ticket.title}</p>
-                <p className="mt-2 line-clamp-1 text-xs text-muted-foreground">{ticket.details}</p>
-              </button>
-            ))}
           </div>
         </aside>
         <section className="flex min-h-[620px] flex-col overflow-hidden rounded-3xl border bg-card">
@@ -196,7 +176,6 @@ function StudentApp() {
                 aria-label={pick("رسالة للمساعد الذكي", "Message for the AI assistant")}
               />
               <div className="flex items-center gap-2 px-1 pb-1">
-                <Button type="button" variant="ghost" size="icon" aria-label={pick("إرفاق ملف", "Attach file")}><Paperclip /></Button>
                 <Button
                   type="button"
                   variant={urgent ? "destructive" : "ghost"}

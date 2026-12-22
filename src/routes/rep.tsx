@@ -57,11 +57,6 @@ function RepresentativeApp() {
     isDemo: true,
     preferredLanguage: "ar" as const,
   };
-  const tickets = [
-    { id: "1", title: pick("مشكلة تسجيل هندسة البرمجيات", "Software engineering registration issue"), details: pick("النظام يظهر تعارضًا رغم عدم وجود تعارض.", "The system shows a conflict even though no conflict exists."), status: "in_progress" as const },
-    { id: "2", title: pick("تعديل مجموعة مادة", "Change course group"), details: pick("أريد تغيير المجموعة بسبب ظرف دراسي.", "I want to change my group for an academic reason."), status: "open" as const },
-  ];
-
   const needsRepThreads = threads.filter((thread) => thread.status === "needs_rep");
   const selected = needsRepThreads.find((thread) => thread.id === selectedId) ?? needsRepThreads[0] ?? null;
 
@@ -93,12 +88,6 @@ function RepresentativeApp() {
             </button>
           ))}
           {threadsQuery.isLoading && <p className="px-1 py-2 text-xs text-muted-foreground">{pick("جارٍ التحميل…", "Loading…")}</p>}
-          {tickets.map((ticket) => (
-            <div key={ticket.id} className="w-full rounded-2xl border bg-card/60 p-4 text-start">
-              <p className="line-clamp-2 text-sm font-semibold">{ticket.title}</p>
-              <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{ticket.details}</p>
-            </div>
-          ))}
         </aside>
         <section className="flex min-h-[560px] flex-col rounded-3xl border bg-card">
           {selected ? (
