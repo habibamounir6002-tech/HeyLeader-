@@ -1,107 +1,71 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, Paperclip, Send, Sparkles } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale } from "@/lib/i18n";
+import { demoThreadsQuery } from "@/lib/queries";
+import { createDemoThread } from "@/lib/demo-chat.functions";
+import type { DemoChatMessage, DemoChatThread } from "@/lib/demo-chat";
 
-type ChatMessage = {
-  id: number;
-  role: "student" | "ai" | "rep";
-  text: string;
-};
-
-type DemoThread = {
-  id: string;
-  title: string;
-  details: string;
-  urgent: boolean;
-  status: "ai_answered" | "needs_rep" | "answered";
-  messages: ChatMessage[];
-};
-
-const DEMO_THREADS_KEY = "sanad_demo_threads";
-
-function readDemoThreads(): DemoThread[] {
-  try {
-    const value = JSON.parse(localStorage.getItem(DEMO_THREADS_KEY) ?? "[]") as DemoThread[];
-    return Array.isArray(value) ? value : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeDemoThreads(threads: DemoThread[]): void {
-  localStorage.setItem(DEMO_THREADS_KEY, JSON.stringify(threads));
-  window.dispatchEvent(new StorageEvent("storage", { key: DEMO_THREADS_KEY }));
-}
-
-function isKnownDemoQuestion(text: string): boolean {
-  return /تظلم|درجات|درجة|control|grade|appeal|نتيجة|قواعد البيانات|database|مجموعة|group|schedule|جدول/.test(text.toLowerCase());
-}
-
-function getDemoAiReply(text: string, urgent: boolean): string {
-  const normalized = text.toLowerCase();
-  if (urgent || /طوارئ|إغماء|تعبان|دمي|emergency|fainted|unwell/.test(normalized)) {
-    return "تم تصعيد الحالة للعناية الفورية ومندوب الدفعة. لو الموضوع صحي أو خطر مباشر، توجه للوحدة الطبية الآن ولا تنتظر الرد.";
-  }
-  if (/تظلم|درجات|درجة|control|grade|appeal/.test(normalized)) {
-    return "هذا الإجراء موثّق: اذهب للكنترول، الدور الثاني، مكتب 204، املأ طلب التظلم واحتفظ بإثبات الاستلام.";
-  }
-  if (/نتيجة|قواعد البيانات|grades|database/.test(normalized)) {
-    return "شغالين على حل مشكلة ظهور النتيجة وهنبلغك عند تحديث الحالة. اتأكد من الصفحة خلال ساعات العمل الرسمية.";
-  }
-  if (/مجموعة|group|schedule|جدول/.test(normalized)) {
-    return "تغيير المجموعة يحتاج مراجعة مندوب الدفعة. وصلت مشكلتك للصندوق وهتظهر له للمتابعة.";
-  }
-  return "وصلت مشكلتك وأنا محتاج تفاصيل أطول لأقدر أحدد القرار الصح. اذكر اسم المادة أو الجهة التي تتعامل معها وما الخطوة التي ظهرت لك.";
-}
+const GREETING = "أهلاً ليلى، اكتب مشكلتك بكلامك الطبيعي وسأساعدك في تحديد المسار الصحيح.";
 
 function StudentApp() {
   const { pick } = useLocale();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [ready, setReady] = useState(false);
   const [urgent, setUrgent] = useState(false);
   const [draft, setDraft] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 1,
-      role: "ai",
-      text: "أهلاً ليلى، اكتب مشكلتك بكلامك الطبيعي وسأساعدك في تحديد المسار الصحيح.",
-    },
-  ]);
-  const [threads, setThreads] = useState<DemoThread[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [composing, setComposing] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (localStorage.getItem("sanad_demo_role") !== "student") {
       void navigate({ to: "/auth", replace: true });
       return;
     }
     setReady(true);
-    const initialThreads = readDemoThreads();
-    setThreads(initialThreads);
-    setMessages((current) => {
-      const repMessages = initialThreads.flatMap((thread) => thread.messages).filter((message) => message.role === "rep");
-      const missing = repMessages.filter((message) => !current.some((currentMessage) => currentMessage.id === message.id));
-      return missing.length ? [...current, ...missing] : current;
-    });
-    const refresh = () => {
-      const nextThreads = readDemoThreads();
-      setThreads(nextThreads);
-      setMessages((current) => {
-        const repMessages = nextThreads.flatMap((thread) => thread.messages).filter((message) => message.role === "rep");
-        const missing = repMessages.filter((message) => !current.some((currentMessage) => currentMessage.id === message.id));
-        return missing.length ? [...current, ...missing] : current;
-      });
-    };
-    window.addEventListener("storage", refresh);
-    return () => window.removeEventListener("storage", refresh);
   }, [navigate]);
+
+  const threadsQuery = useQuery({ ...demoThreadsQuery(), enabled: ready });
+  const threads = threadsQuery.data ?? [];
+  const activeThread = composing ? null : threads.find((thread) => thread.id === activeId) ?? threads[0] ?? null;
+  const messages: Array<DemoChatMessage & { key: string }> = [
+    { key: "greeting", id: "greeting", role: "ai" as const, text: GREETING, createdAt: "" },
+    ...(activeThread?.messages ?? []).map((message) => ({ ...message, key: message.id })),
+  ];
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "nearest" });
-  }, [messages]);
+  }, [activeThread?.id, activeThread?.messages.length, composing]);
+
+  const createThreadFn = useServerFn(createDemoThread);
+  const createThread = useMutation({
+    mutationFn: createThreadFn,
+    onSuccess: (thread) => {
+      queryClient.setQueryData<DemoChatThread[]>(["demo-threads"], (current) => [
+        thread,
+        ...(current ?? []).filter((item) => item.id !== thread.id),
+      ]);
+      void queryClient.invalidateQueries({ queryKey: ["demo-threads"] });
+      setComposing(false);
+      setActiveId(thread.id);
+      setDraft("");
+      setUrgent(false);
+      setSendError(null);
+    },
+    onError: (error) => {
+      setSendError(error instanceof Error ? error.message : pick("تعذر إرسال الرسالة. حاول مرة أخرى.", "Could not send the message. Please try again."));
+    },
+  });
+
   if (!ready) return null;
   const account = {
     id: "demo-student",
@@ -119,31 +83,9 @@ function StudentApp() {
 
   function sendMessage() {
     const text = draft.trim();
-    if (!text) return;
-    const now = Date.now();
-    const studentMessage: ChatMessage = { id: Date.now(), role: "student", text };
-    const known = isKnownDemoQuestion(text);
-    const reply: ChatMessage = {
-      id: now + 1,
-      role: "ai",
-      text: known
-        ? getDemoAiReply(text, urgent)
-        : "حاضر، هوصل طلبك لمناديب الدفعة. استناني شوية وهيردوا عليك هنا.",
-    };
-    setMessages((current) => [...current, studentMessage, reply]);
-    const thread: DemoThread = {
-      id: `demo-${now}`,
-      title: text.length > 60 ? `${text.slice(0, 57)}…` : text,
-      details: text,
-      urgent,
-      status: known ? "ai_answered" : "needs_rep",
-      messages: [studentMessage, reply],
-    };
-    const nextThreads = [thread, ...threads];
-    setThreads(nextThreads);
-    writeDemoThreads(nextThreads);
-    setDraft("");
-    setUrgent(false);
+    if (!text || createThread.isPending) return;
+    setSendError(null);
+    createThread.mutate({ data: { text, urgent } });
   }
 
   return (
@@ -152,18 +94,28 @@ function StudentApp() {
         <aside className="hidden rounded-3xl border bg-card p-4 xl:block">
           <div className="flex items-center justify-between">
             <p className="font-semibold">{pick("مشاكلي", "My tickets")}</p>
-            <span className="rounded-full bg-secondary px-2 py-1 text-xs">{tickets.length}</span>
+            <span className="rounded-full bg-secondary px-2 py-1 text-xs">{threads.length + tickets.length}</span>
           </div>
           <div className="mt-4 space-y-2">
+            <button
+              type="button"
+              onClick={() => {
+                setComposing(true);
+                setActiveId(null);
+              }}
+              className={`w-full rounded-2xl border p-3 text-start text-sm font-medium hover:bg-secondary ${composing ? "border-primary bg-secondary" : ""}`}
+            >
+              {pick("+ مشكلة جديدة", "+ New problem")}
+            </button>
             {threads.map((thread) => (
               <button
                 key={thread.id}
                 type="button"
-                onClick={() => setMessages((current) => [
-                  current[0]!,
-                  ...thread.messages.filter((message) => message.role !== "ai" || message.text !== current[0]?.text),
-                ])}
-                className="w-full rounded-2xl border p-3 text-start hover:bg-secondary"
+                onClick={() => {
+                  setComposing(false);
+                  setActiveId(thread.id);
+                }}
+                className={`w-full rounded-2xl border p-3 text-start hover:bg-secondary ${!composing && activeThread?.id === thread.id ? "border-primary bg-secondary" : ""}`}
               >
                 <p className="line-clamp-2 text-sm font-medium">{thread.title}</p>
                 <p className="mt-2 line-clamp-1 text-xs text-muted-foreground">
@@ -171,11 +123,16 @@ function StudentApp() {
                 </p>
               </button>
             ))}
+            {threadsQuery.isLoading && <p className="px-1 py-2 text-xs text-muted-foreground">{pick("جارٍ التحميل…", "Loading…")}</p>}
             {tickets.map((ticket) => (
               <button
                 key={ticket.id}
                 type="button"
-                onClick={() => setDraft(ticket.details)}
+                onClick={() => {
+                  setComposing(true);
+                  setActiveId(null);
+                  setDraft(ticket.details);
+                }}
                 className="w-full rounded-2xl border p-3 text-start hover:bg-secondary"
               >
                 <p className="line-clamp-2 text-sm font-medium">{ticket.title}</p>
@@ -193,8 +150,8 @@ function StudentApp() {
             </div>
           </header>
           <div className="flex-1 space-y-4 overflow-y-auto px-4 py-6 sm:px-6" aria-live="polite">
-            {messages.map((message, index) => (
-              <div key={`${message.role}-${message.id}-${index}`} className={message.role === "student" ? "ms-auto max-w-[85%]" : "me-auto max-w-[90%]"}>
+            {messages.map((message) => (
+              <div key={message.key} className={message.role === "student" ? "ms-auto max-w-[85%]" : "me-auto max-w-[90%]"}>
                 {message.role === "ai" && <p className="mb-2 text-xs font-semibold text-muted-foreground">{pick("HeyLeader", "HeyLeader")}</p>}
                 {message.role === "rep" && <p className="mb-2 text-xs font-semibold text-muted-foreground">{pick("مندوب الدفعة", "Cohort representative")}</p>}
                 <div className={message.role === "student"
@@ -207,9 +164,16 @@ function StudentApp() {
                 </div>
               </div>
             ))}
+            {createThread.isPending && (
+              <div className="me-auto max-w-[90%]">
+                <p className="mb-2 text-xs font-semibold text-muted-foreground">{pick("HeyLeader", "HeyLeader")}</p>
+                <div className="rounded-3xl rounded-es-sm bg-secondary px-4 py-3 text-sm text-muted-foreground">{pick("جارٍ الإرسال…", "Sending…")}</div>
+              </div>
+            )}
             <div ref={endRef} />
           </div>
           <div className="border-t p-3 sm:p-4">
+            {sendError && <p className="mb-3 text-xs text-danger">{sendError}</p>}
             {urgent && (
               <div className="mb-3 flex items-center gap-2 rounded-xl bg-danger/10 px-3 py-2 text-xs text-danger">
                 <AlertTriangle className="size-4" />
@@ -244,7 +208,7 @@ function StudentApp() {
                   <AlertTriangle className="size-4" />
                   {pick("عاجل", "Urgent")}
                 </Button>
-                <Button type="button" size="icon" className="ms-auto rounded-full" onClick={sendMessage} disabled={!draft.trim()} aria-label={pick("إرسال", "Send")}>
+                <Button type="button" size="icon" className="ms-auto rounded-full" onClick={sendMessage} disabled={!draft.trim() || createThread.isPending} aria-label={pick("إرسال", "Send")}>
                   <Send className="size-4 rtl-flip" />
                 </Button>
               </div>

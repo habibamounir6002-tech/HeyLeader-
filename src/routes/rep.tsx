@@ -1,55 +1,52 @@
 import { useEffect, useState } from "react";
 import { Send } from "lucide-react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { useLocale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-
-type DemoMessage = { id: number; role: "student" | "ai" | "rep"; text: string };
-type DemoThread = {
-  id: string;
-  title: string;
-  details: string;
-  urgent: boolean;
-  status: "ai_answered" | "needs_rep" | "answered";
-  messages: DemoMessage[];
-};
-
-const DEMO_THREADS_KEY = "sanad_demo_threads";
-
-function readDemoThreads(): DemoThread[] {
-  try {
-    const value = JSON.parse(localStorage.getItem(DEMO_THREADS_KEY) ?? "[]") as DemoThread[];
-    return Array.isArray(value) ? value : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeDemoThreads(threads: DemoThread[]): void {
-  localStorage.setItem(DEMO_THREADS_KEY, JSON.stringify(threads));
-  window.dispatchEvent(new StorageEvent("storage", { key: DEMO_THREADS_KEY }));
-}
+import { demoThreadsQuery } from "@/lib/queries";
+import { replyToDemoThread } from "@/lib/demo-chat.functions";
+import type { DemoChatThread } from "@/lib/demo-chat";
 
 function RepresentativeApp() {
   const { pick } = useLocale();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [ready, setReady] = useState(false);
-  const [threads, setThreads] = useState<DemoThread[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reply, setReply] = useState("");
+  const [replyError, setReplyError] = useState<string | null>(null);
+
   useEffect(() => {
     if (localStorage.getItem("sanad_demo_role") !== "rep") {
       void navigate({ to: "/auth", replace: true });
       return;
     }
     setReady(true);
-    const refresh = () => setThreads(readDemoThreads());
-    refresh();
-    window.addEventListener("storage", refresh);
-    return () => window.removeEventListener("storage", refresh);
   }, [navigate]);
+
+  const threadsQuery = useQuery({ ...demoThreadsQuery(), enabled: ready });
+  const threads = threadsQuery.data ?? [];
+
+  const replyFn = useServerFn(replyToDemoThread);
+  const sendReplyMutation = useMutation({
+    mutationFn: replyFn,
+    onSuccess: (thread) => {
+      queryClient.setQueryData<DemoChatThread[]>(["demo-threads"], (current) =>
+        (current ?? []).map((item) => (item.id === thread.id ? thread : item)),
+      );
+      void queryClient.invalidateQueries({ queryKey: ["demo-threads"] });
+      setReply("");
+      setReplyError(null);
+    },
+    onError: (error) => {
+      setReplyError(error instanceof Error ? error.message : pick("تعذر إرسال الرد. حاول مرة أخرى.", "Could not send the reply. Please try again."));
+    },
+  });
+
   if (!ready) return null;
   const account = {
     id: "demo-rep",
@@ -70,21 +67,9 @@ function RepresentativeApp() {
 
   function sendReply() {
     const text = reply.trim();
-    if (!selected || !text) return;
-    const nextThreads = threads.map((thread) => {
-      if (thread.id !== selected.id) return thread;
-      return {
-        ...thread,
-        status: "answered" as const,
-        messages: [
-          ...thread.messages,
-          { id: Date.now(), role: "rep" as const, text },
-        ],
-      };
-    });
-    setThreads(nextThreads);
-    writeDemoThreads(nextThreads);
-    setReply("");
+    if (!selected || !text || sendReplyMutation.isPending) return;
+    setReplyError(null);
+    sendReplyMutation.mutate({ data: { threadId: selected.id, body: text } });
   }
 
   return (
@@ -93,19 +78,26 @@ function RepresentativeApp() {
       <h1 className="mt-2 text-3xl font-semibold">{pick("المشكلات الواردة", "Incoming tickets")}</h1>
       <div className="mt-8 grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
         <aside className="space-y-3">
-          {[...needsRepThreads, ...tickets.map((ticket) => ({ id: ticket.id, title: ticket.title, details: ticket.details, urgent: false, status: ticket.status === "open" ? "needs_rep" as const : "ai_answered" as const, messages: [] }))].map((ticket) => (
+          {needsRepThreads.map((thread) => (
             <button
-              key={ticket.id}
+              key={thread.id}
               type="button"
-              onClick={() => setSelectedId(ticket.id)}
-              className={`w-full rounded-2xl border p-4 text-start ${selected?.id === ticket.id ? "border-primary bg-card shadow-sm" : "bg-card/60 hover:bg-card"}`}
+              onClick={() => setSelectedId(thread.id)}
+              className={`w-full rounded-2xl border p-4 text-start ${selected?.id === thread.id ? "border-primary bg-card shadow-sm" : "bg-card/60 hover:bg-card"}`}
             >
               <div className="flex items-center justify-between gap-3">
-                <p className="line-clamp-2 text-sm font-semibold">{ticket.title}</p>
-                {ticket.urgent && <span className="rounded-full bg-danger/10 px-2 py-1 text-xs text-danger">{pick("عاجل", "Urgent")}</span>}
+                <p className="line-clamp-2 text-sm font-semibold">{thread.title}</p>
+                {thread.urgent && <span className="rounded-full bg-danger/10 px-2 py-1 text-xs text-danger">{pick("عاجل", "Urgent")}</span>}
               </div>
-              <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{ticket.details}</p>
+              <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{thread.details}</p>
             </button>
+          ))}
+          {threadsQuery.isLoading && <p className="px-1 py-2 text-xs text-muted-foreground">{pick("جارٍ التحميل…", "Loading…")}</p>}
+          {tickets.map((ticket) => (
+            <div key={ticket.id} className="w-full rounded-2xl border bg-card/60 p-4 text-start">
+              <p className="line-clamp-2 text-sm font-semibold">{ticket.title}</p>
+              <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{ticket.details}</p>
+            </div>
           ))}
         </aside>
         <section className="flex min-h-[560px] flex-col rounded-3xl border bg-card">
@@ -116,8 +108,8 @@ function RepresentativeApp() {
                 <h2 className="mt-1 font-semibold">{selected.title}</h2>
               </header>
               <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
-                {selected.messages.map((message, index) => (
-                  <div key={`${message.role}-${message.id}-${index}`} className={message.role === "student" ? "ms-auto max-w-[85%]" : "me-auto max-w-[85%]"}>
+                {selected.messages.map((message) => (
+                  <div key={message.id} className={message.role === "student" ? "ms-auto max-w-[85%]" : "me-auto max-w-[85%]"}>
                     <p className="mb-1 text-xs text-muted-foreground">{message.role === "student" ? pick("الطالب", "Student") : message.role === "rep" ? pick("أنت", "You") : pick("HeyLeader", "HeyLeader")}</p>
                     <div className={
                       message.role === "student"
@@ -130,6 +122,7 @@ function RepresentativeApp() {
                 ))}
               </div>
               <div className="border-t p-4">
+                {replyError && <p className="mb-2 text-xs text-danger">{replyError}</p>}
                 <div className="rounded-2xl border bg-background p-2">
                   <Textarea
                     value={reply}
@@ -139,7 +132,7 @@ function RepresentativeApp() {
                     maxLength={4000}
                     aria-label={pick("رد المندوب", "Representative reply")}
                   />
-                  <Button type="button" size="sm" className="ms-auto mt-2 rounded-full" onClick={sendReply} disabled={!reply.trim()}>
+                  <Button type="button" size="sm" className="ms-auto mt-2 rounded-full" onClick={sendReply} disabled={!reply.trim() || sendReplyMutation.isPending}>
                     {pick("إرسال للطالب", "Send to student")}<Send className="size-4 rtl-flip" />
                   </Button>
                 </div>

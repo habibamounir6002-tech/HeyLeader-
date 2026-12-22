@@ -3,6 +3,7 @@ import { getAccount } from "@/lib/auth.functions";
 import { listMyTickets, listRepTickets, getTicketDetail } from "@/lib/tickets/tickets.functions";
 import { listDirectoryEntries, listKnownIssues } from "@/lib/resources.functions";
 import { listNotifications } from "@/lib/notifications.functions";
+import { listDemoThreads } from "@/lib/demo-chat.functions";
 
 export const accountQuery = () => queryOptions({ queryKey: ["account"], queryFn: () => getAccount() });
 export const myTicketsQuery = () => queryOptions({ queryKey: ["tickets", "mine"], queryFn: () => listMyTickets() });
@@ -12,3 +13,9 @@ export const knownIssuesQuery = () => queryOptions({ queryKey: ["known-issues"],
 export const directoryQuery = () => queryOptions({ queryKey: ["directory"], queryFn: () => listDirectoryEntries() });
 export const ticketDetailQuery = (ticketId: string) =>
   queryOptions({ queryKey: ["tickets", "detail", ticketId], queryFn: () => getTicketDetail({ data: { ticketId } }) });
+export const demoThreadsQuery = () =>
+  queryOptions({
+    queryKey: ["demo-threads"],
+    queryFn: () => listDemoThreads(),
+    refetchInterval: 3000,
+  });

@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouterState, Link } from "@tanstack/react-router";
 import { Bell, FileText, Inbox, LayoutDashboard, LogOut, ShieldCheck } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Brand } from "@/components/brand";
 import { DemoNotice } from "@/components/demo-notice";
 import { LanguageToggle, ThemeToggle } from "@/components/locale-controls";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { notificationsQuery } from "@/lib/queries";
+import { demoThreadsQuery, notificationsQuery } from "@/lib/queries";
 import { markNotificationRead } from "@/lib/notifications.functions";
+import { markDemoThreadsRead } from "@/lib/demo-chat.functions";
 import { useLocale } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
@@ -16,13 +17,6 @@ import type { Account } from "@/lib/domain";
 import { cn } from "@/lib/utils";
 
 type DashboardShellProps = { account: Account; children: ReactNode };
-
-type DemoThread = {
-  id: string;
-  title: string;
-  urgent: boolean;
-  status: "ai_answered" | "needs_rep" | "answered";
-};
 
 type DemoNotification = {
   id: string;
@@ -38,49 +32,37 @@ export function DashboardShell({ account, children }: DashboardShellProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const isDemo = typeof window !== "undefined" && Boolean(localStorage.getItem("sanad_demo_role"));
+  const demoRole = account.role === "student" || account.role === "rep" ? account.role : null;
   const notifications = useQuery({ ...notificationsQuery(), enabled: !isDemo });
-  const [demoNotifications, setDemoNotifications] = useState<DemoNotification[]>([]);
-  useEffect(() => {
-    if (!isDemo) return;
-    const refresh = () => {
-      try {
-        const threads = JSON.parse(localStorage.getItem("sanad_demo_threads") ?? "[]") as DemoThread[];
-        if (!Array.isArray(threads)) {
-          setDemoNotifications([]);
-          return;
-        }
-        const unreadKey = `sanad_demo_read_${account.role}`;
-        const readIds = JSON.parse(localStorage.getItem(unreadKey) ?? "[]") as string[];
-        const relevant = account.role === "student"
-          ? threads.filter((thread) => thread.status === "answered")
-          : account.role === "rep"
-            ? threads.filter((thread) => thread.status === "needs_rep")
-            : [];
-        setDemoNotifications(relevant
-          .filter((thread) => !readIds.includes(thread.id))
-          .map((thread) => account.role === "student"
-            ? {
-                id: thread.id,
-                titleAr: "رد المندوب وصل",
-                titleEn: "A representative replied",
-                bodyAr: thread.title,
-                bodyEn: thread.title,
-              }
-            : {
-                id: thread.id,
-                titleAr: thread.urgent ? "طلب طالب عاجل" : "طلب جديد يحتاج ردك",
-                titleEn: thread.urgent ? "Urgent student request" : "New request needs your reply",
-                bodyAr: thread.title,
-                bodyEn: thread.title,
-              }));
-    } catch {
-      setDemoNotifications([]);
-    }
-  };
-    refresh();
-    window.addEventListener("storage", refresh);
-    return () => window.removeEventListener("storage", refresh);
-  }, [account.role, isDemo]);
+  const demoThreadsQueryResult = useQuery({ ...demoThreadsQuery(), enabled: isDemo && demoRole !== null });
+  const [pinnedDemo, setPinnedDemo] = useState<DemoNotification[] | null>(null);
+  const demoNotifications: DemoNotification[] = !isDemo || !demoRole
+    ? []
+    : (demoThreadsQueryResult.data ?? [])
+        .filter((thread) => demoRole === "student"
+          ? thread.status === "answered" && !thread.studentReadAt
+          : thread.status === "needs_rep" && !thread.repReadAt)
+        .map((thread) => demoRole === "student"
+          ? {
+              id: thread.id,
+              titleAr: "رد المندوب وصل",
+              titleEn: "A representative replied",
+              bodyAr: thread.title,
+              bodyEn: thread.title,
+            }
+          : {
+              id: thread.id,
+              titleAr: thread.urgent ? "طلب طالب عاجل" : "طلب جديد يحتاج ردك",
+              titleEn: thread.urgent ? "Urgent student request" : "New request needs your reply",
+              bodyAr: thread.title,
+              bodyEn: thread.title,
+            });
+  const visibleDemoNotifications = pinnedDemo ?? demoNotifications;
+  const markDemoReadFn = useServerFn(markDemoThreadsRead);
+  const markDemoRead = useMutation({
+    mutationFn: markDemoReadFn,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["demo-threads"] }),
+  });
   const markReadFn = useServerFn(markNotificationRead);
   const markRead = useMutation({
     mutationFn: markReadFn,
@@ -143,14 +125,15 @@ export function DashboardShell({ account, children }: DashboardShellProps) {
               <LanguageToggle />
               <ThemeToggle />
               <DropdownMenu onOpenChange={(open) => {
-                if (!open || !isDemo) return;
-                const readKey = `sanad_demo_read_${account.role}`;
-                const currentIds = isDemo
-                  ? (JSON.parse(localStorage.getItem("sanad_demo_threads") ?? "[]") as Array<{ id: string }>)
-                      .map((thread) => thread.id)
-                  : [];
-                localStorage.setItem(readKey, JSON.stringify(currentIds));
-                setDemoNotifications([]);
+                if (!isDemo) return;
+                if (open) {
+                  if (demoRole && demoNotifications.length) {
+                    setPinnedDemo(demoNotifications);
+                    void markDemoRead.mutateAsync({ data: { role: demoRole } }).catch(() => {});
+                  }
+                } else {
+                  setPinnedDemo(null);
+                }
               }}>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="relative" aria-label={pick("التنبيهات", "Notifications")}>
@@ -160,8 +143,8 @@ export function DashboardShell({ account, children }: DashboardShellProps) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-80 p-2">
                   <p className="px-2 py-2 text-sm font-semibold">{pick("التنبيهات", "Notifications")}</p>
-                  {isDemo && demoNotifications.length === 0 && <p className="p-4 text-sm text-muted-foreground">{pick("لا توجد تنبيهات بعد.", "No notifications yet.")}</p>}
-                  {isDemo && demoNotifications.map((item) => (
+                  {isDemo && visibleDemoNotifications.length === 0 && <p className="p-4 text-sm text-muted-foreground">{pick("لا توجد تنبيهات بعد.", "No notifications yet.")}</p>}
+                  {isDemo && visibleDemoNotifications.map((item) => (
                     <DropdownMenuItem
                       key={item.id}
                       className="flex cursor-pointer flex-col items-start gap-1 rounded-xl p-3"
