@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { demoRepThreadsQuery, demoThreadsQuery, notificationsQuery } from "@/lib/queries";
 import { markNotificationRead } from "@/lib/notifications.functions";
 import { markDemoThreadsRead } from "@/lib/demo-chat.functions";
-import { clearDemoIdentity, DEMO_ROLE_KEY, readDemoSession } from "@/lib/demo-identity";
+import { clearDemoIdentity, DEMO_ROLE_KEY, readDemoName } from "@/lib/demo-identity";
 import { useLocale } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
@@ -34,12 +34,12 @@ export function DashboardShell({ account, children }: DashboardShellProps) {
   const queryClient = useQueryClient();
   const isDemo = typeof window !== "undefined" && Boolean(localStorage.getItem(DEMO_ROLE_KEY));
   const demoRole = account.role === "student" || account.role === "rep" ? account.role : null;
-  const demoSessionId = typeof window !== "undefined" ? readDemoSession() : "";
+  const demoName = typeof window !== "undefined" ? readDemoName() : "";
   const notifications = useQuery({ ...notificationsQuery(), enabled: !isDemo });
-  const demoThreadsOptions = demoRole === "rep" ? demoRepThreadsQuery() : demoThreadsQuery(demoSessionId);
+  const demoThreadsOptions = demoRole === "rep" ? demoRepThreadsQuery() : demoThreadsQuery("student", demoName);
   const demoThreadsQueryResult = useQuery({
     ...demoThreadsOptions,
-    enabled: isDemo && demoRole !== null && (demoRole === "rep" || Boolean(demoSessionId)),
+    enabled: isDemo && demoRole !== null && (demoRole === "rep" || Boolean(demoName)),
   });
   const [pinnedDemo, setPinnedDemo] = useState<DemoNotification[] | null>(null);
   const demoNotifications: DemoNotification[] = !isDemo || !demoRole
@@ -145,9 +145,9 @@ export function DashboardShell({ account, children }: DashboardShellProps) {
                 if (open) {
                   if (demoRole && demoNotifications.length) {
                     setPinnedDemo(demoNotifications);
-                    if (demoRole === "rep" || demoSessionId) {
+                    if (demoRole === "rep" || demoName) {
                       void markDemoRead.mutateAsync({
-                        data: { role: demoRole, sessionId: demoRole === "student" ? demoSessionId : undefined },
+                        data: { role: demoRole, name: demoName || undefined },
                       }).catch(() => {});
                     }
                   }

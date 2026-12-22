@@ -4,6 +4,7 @@ import { listMyTickets, listRepTickets, getTicketDetail } from "@/lib/tickets/ti
 import { listDirectoryEntries, listKnownIssues } from "@/lib/resources.functions";
 import { listNotifications } from "@/lib/notifications.functions";
 import { listDemoThreads, listRepDemoThreads } from "@/lib/demo-chat.functions";
+import type { DemoAuthorRole } from "@/lib/demo-chat";
 
 export const accountQuery = () => queryOptions({ queryKey: ["account"], queryFn: () => getAccount() });
 export const myTicketsQuery = () => queryOptions({ queryKey: ["tickets", "mine"], queryFn: () => listMyTickets() });
@@ -13,10 +14,10 @@ export const knownIssuesQuery = () => queryOptions({ queryKey: ["known-issues"],
 export const directoryQuery = () => queryOptions({ queryKey: ["directory"], queryFn: () => listDirectoryEntries() });
 export const ticketDetailQuery = (ticketId: string) =>
   queryOptions({ queryKey: ["tickets", "detail", ticketId], queryFn: () => getTicketDetail({ data: { ticketId } }) });
-export const demoThreadsQuery = (sessionId: string) =>
+export const demoThreadsQuery = (role: DemoAuthorRole, name: string) =>
   queryOptions({
-    queryKey: ["demo-threads", "session", sessionId],
-    queryFn: () => listDemoThreads({ data: { sessionId } }),
+    queryKey: ["demo-threads", "owner", role, name.trim()],
+    queryFn: () => listDemoThreads({ data: { role, name } }),
     refetchInterval: 3000,
   });
 

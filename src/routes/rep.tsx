@@ -6,12 +6,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { useLocale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { demoRepThreadsQuery } from "@/lib/queries";
 import { clearDemoHistory, deleteDemoThread, replyToDemoThread } from "@/lib/demo-chat.functions";
 import type { DemoChatThread } from "@/lib/demo-chat";
-import { DEMO_ROLE_KEY, readDemoName, readDemoSession, saveDemoName } from "@/lib/demo-identity";
+import { DEMO_ROLE_KEY, readDemoName } from "@/lib/demo-identity";
 
 type RepView = "inbox" | "history";
 
@@ -28,11 +27,12 @@ function RepresentativeApp() {
   const [historyError, setHistoryError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (localStorage.getItem(DEMO_ROLE_KEY) !== "rep" || !readDemoSession()) {
+    const storedName = readDemoName();
+    if (localStorage.getItem(DEMO_ROLE_KEY) !== "rep" || !storedName) {
       void navigate({ to: "/auth", replace: true });
       return;
     }
-    setName(readDemoName());
+    setName(storedName);
     setReady(true);
   }, [navigate]);
 
@@ -93,7 +93,7 @@ function RepresentativeApp() {
     preferredLanguage: "ar" as const,
   };
   const inboxThreads = threads.filter((thread) => thread.status === "needs_rep");
-  const historyThreads = threads.filter((thread) => thread.status !== "needs_rep");
+  const historyThreads = threads.filter((thread) => thread.status === "answered");
   const listedThreads = view === "inbox" ? inboxThreads : historyThreads;
   const selected = listedThreads.find((thread) => thread.id === selectedId) ?? listedThreads[0] ?? null;
   const statusLabel = (thread: DemoChatThread) => thread.status === "answered"
@@ -109,7 +109,6 @@ function RepresentativeApp() {
       setReplyError(pick("اكتب اسمك الأول قبل إرسال الرد.", "Enter your name before sending the reply."));
       return;
     }
-    saveDemoName(authorName);
     setReplyError(null);
     sendReplyMutation.mutate({ data: { threadId: selected.id, body: text, name: authorName } });
   }
@@ -262,17 +261,8 @@ function RepresentativeApp() {
                 <div className="border-t p-4">
                   {replyError && <p className="mb-2 text-xs text-danger">{replyError}</p>}
                   <div className="mb-2 flex flex-wrap items-center gap-2">
-                    <label htmlFor="rep-reply-name" className="text-xs font-medium text-muted-foreground">{pick("اسمك", "Your name")}</label>
-                    <Input
-                      id="rep-reply-name"
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      onBlur={() => saveDemoName(name)}
-                      placeholder={pick("اكتب اسمك…", "Enter your name…")}
-                      autoComplete="name"
-                      maxLength={120}
-                      className="h-9 max-w-xs rounded-xl bg-background text-sm"
-                    />
+                    <span className="text-xs font-medium text-muted-foreground">{pick("اسمك", "Your name")}</span>
+                    <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">{authorName}</span>
                   </div>
                   <div className="rounded-2xl border bg-background p-2">
                     <Textarea

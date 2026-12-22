@@ -386,7 +386,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
       <div class="card">
         <span class="tag">ليدر الدفعة</span>
         <h3>يرد من الـ <bdi>inbox</bdi> ويراجع الـ <bdi>History</bdi></h3>
-        <p>يفتح <code>/rep</code>، يشوف الطلبات اللي محتاجة رد في تبويب «الواردة»، يكتب رده باسمه → الحالة تتحول لـ <span class="pill green">answered</span> وتنتقل لتبويب <bdi>History</bdi>، وفيه أيقونة سلة لحذف أي محادثة وزر «مسح الكل».</p>
+        <p>يفتح <code>/rep</code>، يشوف الطلبات اللي محتاجة رد في تبويب «الواردة»، يكتب رده باسمه → الحالة تتحول لـ <span class="pill green">answered</span> وتنتقل لتبويب <bdi>History</bdi>، وفيه أيقونة سلة لحذف المحادثة وزر «مسح الكل» (للـ <bdi>History</bdi> فقط).</p>
       </div>
     </div>
 
@@ -394,9 +394,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
       <span class="t">آخر تحديث في المشروع</span>
       <ul>
         <li><strong>الاسم والدور:</strong> الدخول من <code>/auth</code> بيتطلب كتابة الاسم، والاسم متخزن مع الـ thread والرسايل (<code>author_name</code> و<code>author_role</code>).</li>
-        <li><strong>History لليدر:</strong> شاشة <code>/rep</code> فيها تبويبين: الواردة (<code>needs_rep</code>) و<bdi>History</bdi> (المحادثات <code>answered</code> و<code>ai_answered</code>) مع أيقونة حذف لكل محادثة وزر «مسح الكل».</li>
+        <li><strong>History لليدر:</strong> شاشة <code>/rep</code> فيها تبويبين: الواردة (<code>needs_rep</code>) و<bdi>History</bdi> (المحادثات <code>answered</code> فقط) مع أيقونة حذف لكل محادثة وزر «مسح الكل»؛ المحادثات <code>ai_answered</code> و<code>needs_rep</code> مش بتظهر في <bdi>History</bdi>.</li>
         <li><strong>الليدر يكتب مشكلة:</strong> من <code>/app</code> باسمه، وبتظهر في قائمته وفي صندوق الدفعة.</li>
-        <li><strong>شات جديد لكل دخول:</strong> كل تسجيل دخول بياخد <code>session_id</code> جديد في <code>sessionStorage</code>، وقائمة الشات في <code>/app</code> بتجيب محادثات الجلسة دي بس — حتى لو دخل شخص تاني من نفس الجهاز.</li>
+        <li><strong>شات واحد لكل شخص:</strong> كل محادثة مربوطة بـ <code>owner_key</code> (الدور + الاسم بعد التطبيع)؛ نفس الاسم والدور لما يدخل تاني بيلاقي نفس الشات محفوظ برسايله وردود الليدر زي واتساب، وكل طالب ليه شات مستقل ومش بيشوف شاتات غيره. رسالة جديدة في نفس الشات بتضاف عليه وتعيد حالته لـ <code>ai_answered</code> أو <code>needs_rep</code> لحد رد الليدر.</li>
         <li><strong>الداتا الوهمية:</strong> صفوف الداتابيز التجريبية اتشالت، والأسماء الثابتة القديمة (ليلى/ندى/سلمى) اتشالت من الواجهات النشطة.</li>
       </ul>
     </div>
@@ -411,6 +411,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
       <div class="arrow" aria-hidden="true">←</div>
       <div class="node dark"><div class="n-title"><span class="pill dark">answered</span></div><div class="n-sub">المندوب رد على الطلب</div></div>
     </div>
+    <p class="flow-label">أي رسالة جديدة من صاحب الشات بتضاف على نفس المحادثة وتعيد الحالة لـ <bdi>ai_answered</bdi> أو <bdi>needs_rep</bdi>، وترجع تظهر في <bdi>History</bdi> بعد رد الليدر من جديد.</p>
 
     <div class="subhead">الـ <bdi>Architecture</bdi> بشكل مبسط</div>
     <div class="flow">
@@ -445,7 +446,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
       <span class="t">خليك صادق في المناقشة</span>
       الرد الفوري <b>مش</b> <bdi>AI</bdi> حقيقي؛ هو مطابقة كلمات مفتاحية (<bdi>regex</bdi>).
       كود <bdi>Gemini</bdi> (<code>src/lib/ai/</code>) ونظام تذاكر <bdi>Supabase</bdi> مع <bdi>RLS</bdi> موجودين في المشروع لكن <b>مش مربوطين</b> بالواجهة الحالية.
-      والدخول كله <bdi>demo</bdi> والدور متخزن في <bdi>localStorage</bdi>، والـ <code>session_id</code> في <code>sessionStorage</code> وبيتغير مع كل دخول.
+      والدخول كله <bdi>demo</bdi> والاسم والدور متخزنين في <bdi>localStorage</bdi>، والشات مربوط بـ <code>owner_key</code> (الدور + الاسم المطبّع) — يعني عزل الشاتات بالاسم مش auth حقيقي.
     </div>
   </div>
 </section>
@@ -671,7 +672,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 
       <div class="callout good member-msg">
         <span class="t">رسالة وعد — اقرأيها قبل المناقشة</span>
-        يا وعد، إنتي مسؤولة عن الداتابيز: مشروع <bdi>Neon</bdi> (<bdi>serverless Postgres</bdi> — <b>free plan</b>)، الجدولين <code>demo_threads</code> و <code>demo_messages</code> والعلاقة <bdi>one-to-many</bdi> بينهم، الـ <bdi>driver</bdi> <code>@neondatabase/serverless</code>، وإن <code>DATABASE_URL</code> على السيرفر فقط. اعرفي الـ 3 حالات (<code>ai_answered</code>، <code>needs_rep</code>، <code>answered</code>) وأعمدة القراءة <code>student_read_at</code> و<code>rep_read_at</code>، وإزاي الصفوف بتتحول لأنواع <code>camelCase</code>. أي <bdi>SQL</bdi> في الصفحة دي <b>derived from the code, verify it</b> — قوليها لو اتسألتي. اعترفي بالنواقص: مفيش <bdi>migration</bdi>، وإنشاء الـ <bdi>thread</bdi> بـ <bdi>insert</bdi>ين من غير <bdi>transaction</bdi>، و<bdi>Gemini</bdi> و<bdi>Supabase</bdi> مش مربوطين بالواجهة.
+        يا وعد، إنتي مسؤولة عن الداتابيز: مشروع <bdi>Neon</bdi> (<bdi>serverless Postgres</bdi> — <b>free plan</b>)، الجدولين <code>demo_threads</code> و <code>demo_messages</code> والعلاقة <bdi>one-to-many</bdi> بينهم، الـ <bdi>driver</bdi> <code>@neondatabase/serverless</code>، وإن <code>DATABASE_URL</code> على السيرفر فقط. اعرفي الـ 3 حالات (<code>ai_answered</code>، <code>needs_rep</code>، <code>answered</code>) وأعمدة القراءة <code>student_read_at</code> و<code>rep_read_at</code>، وإزاي الصفوف بتتحول لأنواع <code>camelCase</code>. أي <bdi>SQL</bdi> في الصفحة دي <b>derived from the code, verify it</b> — قوليها لو اتسألتي. اعترفي بالنواقص: مفيش <bdi>migration</bdi>، وإنشاء/تحديث الـ <bdi>thread</bdi> وإدخال الرسايل من غير <bdi>transaction</bdi>، و<bdi>Gemini</bdi> و<bdi>Supabase</bdi> مش مربوطين بالواجهة.
       </div>
 
       <div class="grid-2">
@@ -733,7 +734,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   urgent boolean <span class="kw">not null default</span> false,
   status text <span class="kw">not null default</span> <span class="st">'needs_rep'</span>
     <span class="kw">check</span> (status <span class="kw">in</span> (<span class="st">'ai_answered'</span>, <span class="st">'needs_rep'</span>, <span class="st">'answered'</span>)),
-  session_id text,
+  owner_key text not null,
   student_read_at timestamptz,
   rep_read_at timestamptz,
   created_at timestamptz <span class="kw">not null default</span> now(),
@@ -755,8 +756,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   <span class="kw">on</span> demo_messages (thread_id, id);
 
 <span class="cm">-- derived from the code, verify it</span>
-<span class="kw">create index if not exists</span> demo_threads_session_id_idx
-  <span class="kw">on</span> demo_threads (session_id, updated_at <span class="kw">desc</span>);</pre>
+<span class="kw">create unique index if not exists</span> demo_threads_owner_key_uidx
+  <span class="kw">on</span> demo_threads (owner_key);</pre>
 
       <div class="subhead">الأعمدة ببساطة</div>
       <div class="table-wrap">
@@ -765,8 +766,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
           <tbody>
             <tr>
               <td><code>demo_threads</code></td>
-              <td><code>id, title, details, author_name, author_role, urgent, status, session_id, student_read_at, rep_read_at, created_at, updated_at</code></td>
-              <td>كل مشكلة/محادثة: عنوانها، تفاصيلها، اسم صاحبها ودوره (<code>student</code>/<code>rep</code>)، عاجلة ولا لأ، حالتها، جلسة الدخول بتاعتها (<code>session_id</code>)، ومين قرأها وإمتى.</td>
+              <td><code>id, title, details, author_name, author_role, urgent, status, owner_key, student_read_at, rep_read_at, created_at, updated_at</code></td>
+              <td>كل مشكلة/محادثة: عنوانها، تفاصيلها، اسم صاحبها ودوره (<code>student</code>/<code>rep</code>)، عاجلة ولا لأ، حالتها، مفتاح صاحبها الفريد (<code>owner_key</code>)، ومين قرأها وإمتى.</td>
             </tr>
             <tr>
               <td><code>demo_messages</code></td>
@@ -792,7 +793,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
          <span class="kw">where</span> m.thread_id = t.id
        ), <span class="st">'[]'</span>::json) <span class="kw">as</span> messages
 <span class="kw">from</span> demo_threads t
-<span class="kw">where</span> t.session_id = $1  <span class="cm">-- محادثات جلسة الدخول الحالية في /app (الليدر بيجيب الكل)</span>
+<span class="kw">where</span> t.owner_key = $1  <span class="cm">-- شات صاحب الاسم والدور الحالي في /app (الليدر بيجيب الكل)</span>
 <span class="kw">order by</span> t.updated_at <span class="kw">desc</span>;</pre>
 
       <div class="subhead">اتعمل إزاي خطوة بخطوة</div>
@@ -1075,7 +1076,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
             <li>ملفات متبقية من <bdi>Next.js</bdi>.</li>
             <li>وجود <b>two lockfiles</b> بدل واحد.</li>
             <li>مفيش <bdi>migration</bdi> لجداول الداتابيز.</li>
-            <li>إنشاء الـ thread بـ insertين من غير <bdi>transaction</bdi>.</li>
+            <li>إنشاء/تحديث الـ thread وإدخال الرسايل من غير <bdi>transaction</bdi>.</li>
             <li>المشروع اتبنى بأدوات <bdi>AI</bdi> (<bdi>Lovable</bdi> + <bdi>prompts</bdi> مرحلة في <code>/prompts</code>).</li>
           </ul>
         </div>
@@ -1103,7 +1104,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 
       <div class="subhead">8 أسئلة متوقعة في المناقشة</div>
       <details class="qa"><summary>إيه الحماية الموجودة حاليًا؟</summary><div class="a">Parameterized <bdi>queries</bdi>، <bdi>Zod</bdi> على الكتابة، <bdi>CSRF middleware</bdi>، و<bdi>React escaping</bdi>.</div></details>
-      <details class="qa"><summary>إيه أخطر ثغرة في المشروع حاليًا؟</summary><div class="a">الـ chat <bdi>server functions</bdi> من غير auth، فأي حد يقدر يستدعيها.</div></details>
+      <details class="qa"><summary>إيه أخطر ثغرة في المشروع حاليًا؟</summary><div class="a">مفيش auth حقيقي: أي حد يقدر ينادي الـ chat <bdi>server functions</bdi> أو يدخل باسم شخص تاني ويشوف شاته؛ العزل الحالي بالاسم والدور بس.</div></details>
       <details class="qa"><summary>إيه حكاية <code>.env</code> المتكوميت؟</summary><div class="a">اللي فيه حاليًا public keys فقط، لكن الأفضل إن <code>.env</code> يتحط في <code>.gitignore</code> وأي أسرار تروح <code>.env.local</code> أو إعدادات النشر.</div></details>
       <details class="qa"><summary>الاختبارات بتغطي الشات؟</summary><div class="a">لأ. الـ 16 اختبار بيغطوا AI output validation وticket transitions وinput validation وrouting، لكن مفيش اختبار للمسار الحي للشات.</div></details>
       <details class="qa"><summary>إيه الباسورد الـ hardcoded؟</summary><div class="a">ده جزء من وضع الديمو في المشروع؛ لازم يتشال ويتعمل بدله تسجيل دخول حقيقي.</div></details>
@@ -1122,10 +1123,10 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 
     <div class="subhead">الجزء الأول: الطالب أو الليدر يبعت رسالة غير معروفة</div>
     <ol class="steps">
-      <li><strong>الكتابة في الواجهة:</strong> الطالب أو ليدر الدفعة بيكتب اسمه ومشكلته في <code>src/routes/app.tsx</code> ويضغط إرسال → <bdi>useMutation</bdi> بينادي <code>createDemoThread</code>. زر الإرسال مقفول لو الاسم فاضي.</li>
+      <li><strong>الكتابة في الواجهة:</strong> الطالب أو ليدر الدفعة بيكتب مشكلته في <code>src/routes/app.tsx</code> ويضغط إرسال → <bdi>useMutation</bdi> بينادي <code>createDemoThread</code>؛ الاسم جاي من الدخول ومعروض كبادج ثابت.</li>
       <li><strong>المراجعة عند الباب:</strong> <code>src/lib/demo-chat.functions.ts</code> يشغل <bdi>Zod</bdi> ويتأكد إن النص مش فاضي ومش أطول من 4000 حرف، <code>urgent</code> boolean، والاسم من 1 لـ 120 حرف، والدور <code>student</code> أو <code>rep</code>.</li>
       <li><strong>السيرفر يقرر:</strong> <code>src/lib/demo-chat.server.ts</code> ينادي <code>planDemoAiReply</code> في <code>src/lib/demo-chat.ts</code>. لا فيه كلمة مفتاحية معروفة → ترجع <code>status = needs_rep</code> والرد العام «هوصل طلبك لمناديب الدفعة».</li>
-      <li><strong>التخزين:</strong> <bdi>INSERT</bdi> في <code>demo_threads</code> للـ thread مع <code>author_name</code> و<code>author_role</code>، ثم <bdi>INSERT</bdi> في <code>demo_messages</code> لرسالة صاحب الطلب (مع <code>author_name</code>) ورسالة الرد العام (<code>role = 'ai'</code> و<code>author_name = null</code>).</li>
+      <li><strong>التخزين:</strong> <bdi>UPSERT</bdi> في <code>demo_threads</code> على <code>owner_key</code> (الدور + الاسم المطبّع) — لو الشات موجود بيتحدث ويرجع نفس الـ <code>id</code>، ولو جديد بيتعمل — مع <code>author_name</code> و<code>author_role</code>، ثم <bdi>INSERT</bdi> في <code>demo_messages</code> لرسالة صاحب الطلب والرد الفوري؛ الرسايل القديمة بتفضل محفوظة في نفس الشات.</li>
       <li><strong>الواجهة تتحدث:</strong> الـ <bdi>mutation</bdi> بترجع الـ thread الجديد، فالرسالة وردها الفوري واسم الكاتب بيظهروا في الشات.</li>
     </ol>
 
@@ -1136,7 +1137,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
       <li><strong>فحص الـ input:</strong> <bdi>Zod</bdi> يتأكد إن <code>threadId</code> شكل UUID صحيح، النص من 1 لـ 4000 حرف، والاسم من 1 لـ 120 حرف.</li>
       <li><strong>جملة SQL واحدة (CTE):</strong> بتحدّث الـ thread من <code>needs_rep</code> لـ <code>answered</code> وتضيف رسالة <code>role = 'rep'</code> مع <code>author_name</code> — والإضافة بتحصل بس لو الحالة لسه <code>needs_rep</code>.</li>
       <li><strong>الطالب يشوف الرد:</strong> الـ <bdi>polling</bdi> في <code>/app</code> بيجيب المحادثات المحدثة تلقائيًا، والرد بيظهر للطالب باسم الليدر. أعمدة القراءة (<code>student_read_at</code> و<code>rep_read_at</code>) بتسجل مين قرأ وإمتى.</li>
-      <li><strong>History:</strong> بعد الرد المحادثة تختفي من «الواردة» وتظهر في تبويب <bdi>History</bdi> عند الليدر، والمحادثات <code>ai_answered</code> بتظهر فيه كمان. من الـ History يقدر الليدر يحذف محادثة بأيقونة السلة أو يمسح الكل.</li>
+      <li><strong>History:</strong> بعد الرد المحادثة تختفي من «الواردة» وتظهر في تبويب <bdi>History</bdi> عند الليدر؛ <bdi>History</bdi> بيعرض المحادثات <code>answered</code> فقط ومش بيعرض <code>ai_answered</code> أو <code>needs_rep</code>. لو صاحب الشات بعت رسالة جديدة يترجع الشات لـ «الواردة» (أو <code>ai_answered</code>) ويختفي من <bdi>History</bdi> لحد رد الليدر. الحذف بأيقونة السلة أو «مسح الكل» بيتم على محادثات <code>answered</code> فقط.</li>
     </ol>
 
     <div class="callout warn">
@@ -1202,7 +1203,7 @@ DATABASE_URL=<span class="st">"postgresql://user:password@host/db?sslmode=requir
     <div class="cheat-grid">
       <div class="card">
         <h3>الفكرة في سطرين</h3>
-        <p>طالب أو ليدر يكتب اسمه ومشكلته → موضوع معروف = رد فوري، غير كده = <code>needs_rep</code> لليدر → الليدر يرد = <code>answered</code> وتنتقل لـ <bdi>History</bdi>.</p>
+        <p>طالب أو ليدر يكتب مشكلته → موضوع معروف = رد فوري، غير كده = <code>needs_rep</code> لليدر → الليدر يرد = <code>answered</code> وتنتقل لـ <bdi>History</bdi>. لكل اسم ودور شات واحد محفوظ بـ <code>owner_key</code>، و<bdi>History</bdi> للـ <code>answered</code> فقط.</p>
       </div>
       <div class="card">
         <h3>الستاك</h3>
@@ -1214,7 +1215,7 @@ DATABASE_URL=<span class="st">"postgresql://user:password@host/db?sslmode=requir
           <li><bdi>Neon</bdi> (<bdi>serverless Postgres</bdi> — <b>free plan</b>).</li>
           <li><bdi>driver</bdi>: <code>@neondatabase/serverless</code>.</li>
           <li><code>DATABASE_URL</code> على السيرفر فقط.</li>
-          <li>جدولين: <code>demo_threads</code> و<code>demo_messages</code> (فيهم <code>author_name</code> و<code>author_role</code> و<code>session_id</code>).</li>
+          <li>جدولين: <code>demo_threads</code> و<code>demo_messages</code> (فيهم <code>author_name</code> و<code>author_role</code> و<code>owner_key</code>).</li>
           <li><code>status</code>: <code>ai_answered</code> | <code>needs_rep</code> | <code>answered</code>.</li>
         </ul>
       </div>
@@ -1225,7 +1226,7 @@ DATABASE_URL=<span class="st">"postgresql://user:password@host/db?sslmode=requir
           <li>واجهة API: <code>src/lib/demo-chat.functions.ts</code>.</li>
           <li>سيرفر/داتابيز: <code>src/lib/demo-chat.server.ts</code>.</li>
           <li>منطق وأنواع: <code>src/lib/demo-chat.ts</code>.</li>
-          <li>الاسم والدور والـ session في المتصفح: <code>src/lib/demo-identity.ts</code>.</li>
+          <li>الاسم والدور في المتصفح: <code>src/lib/demo-identity.ts</code>.</li>
         </ul>
       </div>
       <div class="card">
@@ -1242,7 +1243,7 @@ DATABASE_URL=<span class="st">"postgresql://user:password@host/db?sslmode=requir
       </div>
       <div class="card">
         <h3>الدخول</h3>
-        <p><bdi>demo</bdi>: الاسم (<code>sanad_demo_name</code>) والدور (<code>sanad_demo_role</code>) متخزنين في <bdi>localStorage</bdi>، والـ <code>session_id</code> (<code>sanad_demo_session</code>) في <code>sessionStorage</code> وبيتولد جديد مع كل دخول عشان الشات يبدأ جديد. مش auth حقيقي.</p>
+        <p><bdi>demo</bdi>: الاسم (<code>sanad_demo_name</code>) والدور (<code>sanad_demo_role</code>) متخزنين في <bdi>localStorage</bdi>، والشات مربوط بـ <code>owner_key</code> = الدور + الاسم المطبّع، فبيرجع لنفس الشخص بنفس الاسم ومش auth حقيقي.</p>
       </div>
       <div class="card">
         <h3>أمان موجود</h3>
@@ -1251,7 +1252,7 @@ DATABASE_URL=<span class="st">"postgresql://user:password@host/db?sslmode=requir
       <div class="card">
         <h3>ثغرات معروفة</h3>
         <ul>
-          <li>مفيش auth على chat server functions.</li>
+          <li>مفيش auth حقيقي؛ عزل شاتات الطلاب معمول بـ <code>owner_key</code> (الاسم + الدور) وأي حد يعرف اسم شخص يقدر يدخل بيه.</li>
           <li>demo password hardcoded.</li>
           <li><code>.env</code> متكوميت (public keys فقط).</li>
           <li>طوارئ بدون كلمة مفتاحية → رد انتظار عام.</li>
@@ -1267,7 +1268,7 @@ DATABASE_URL=<span class="st">"postgresql://user:password@host/db?sslmode=requir
           <li>ملفات Next.js قديمة متبقية.</li>
           <li>two lockfiles.</li>
           <li>مفيش migration للجداول.</li>
-          <li>إنشاء thread بـ insertين بدون transaction.</li>
+          <li>إنشاء/تحديث thread وإدخال الرسايل بدون transaction.</li>
         </ul>
       </div>
       <div class="card">

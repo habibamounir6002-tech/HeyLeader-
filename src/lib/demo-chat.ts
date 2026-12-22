@@ -27,6 +27,11 @@ export type DemoChatThread = {
   messages: DemoChatMessage[];
 };
 
+export function buildDemoOwnerKey(role: DemoAuthorRole, name: string): string {
+  const normalized = name.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+  return `${role}:${normalized}`;
+}
+
 export function isKnownDemoQuestion(text: string): boolean {
   return /تظلم|درجات|درجة|control|grade|appeal|نتيجة|قواعد البيانات|database|مجموعة|group|schedule|جدول/.test(text.toLowerCase());
 }

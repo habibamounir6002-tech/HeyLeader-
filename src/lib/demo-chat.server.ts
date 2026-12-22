@@ -1,5 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import {
+  buildDemoOwnerKey,
   planDemoAiReply,
   type DemoAuthorRole,
   type DemoChatThread,
@@ -66,8 +67,8 @@ function mapThread(row: RawThread): DemoChatThread {
   };
 }
 
-async function selectThreads(sessionId?: string): Promise<DemoChatThread[]> {
-  const rows = sessionId
+async function selectThreads(ownerKey?: string): Promise<DemoChatThread[]> {
+  const rows = ownerKey
     ? (await sql`
         select t.id, t.title, t.details, t.author_name, t.author_role,
                t.urgent, t.status,
@@ -84,7 +85,7 @@ async function selectThreads(sessionId?: string): Promise<DemoChatThread[]> {
                  where m.thread_id = t.id
                ), '[]'::json) as messages
         from demo_threads t
-        where t.session_id = ${sessionId}
+        where t.owner_key = ${ownerKey}
         order by t.updated_at desc, t.created_at desc
         limit 200
       `) as unknown as RawThread[]
@@ -110,8 +111,8 @@ async function selectThreads(sessionId?: string): Promise<DemoChatThread[]> {
   return rows.map(mapThread);
 }
 
-export async function listThreads(sessionId: string): Promise<DemoChatThread[]> {
-  return selectThreads(sessionId);
+export async function listThreads(ownerKey: string): Promise<DemoChatThread[]> {
+  return selectThreads(ownerKey);
 }
 
 export async function listAllThreads(): Promise<DemoChatThread[]> {
@@ -147,13 +148,23 @@ export async function createThread(input: {
   urgent: boolean;
   name: string;
   role: DemoAuthorRole;
-  sessionId: string;
 }): Promise<DemoChatThread> {
   const title = input.text.length > 60 ? `${input.text.slice(0, 57)}…` : input.text;
+  const ownerKey = buildDemoOwnerKey(input.role, input.name);
   const { status, reply } = planDemoAiReply(input.text, input.urgent);
   const rows = (await sql`
-    insert into demo_threads (title, details, author_name, author_role, urgent, status, session_id)
-    values (${title}, ${input.text}, ${input.name}, ${input.role}, ${input.urgent}, ${status}, ${input.sessionId})
+    insert into demo_threads (owner_key, title, details, author_name, author_role, urgent, status)
+    values (${ownerKey}, ${title}, ${input.text}, ${input.name}, ${input.role}, ${input.urgent}, ${status})
+    on conflict (owner_key) do update set
+      title = excluded.title,
+      details = excluded.details,
+      author_name = excluded.author_name,
+      author_role = excluded.author_role,
+      urgent = excluded.urgent,
+      status = excluded.status,
+      student_read_at = null,
+      rep_read_at = null,
+      updated_at = now()
     returning id
   `) as unknown as Array<{ id: string }>;
   const created = rows[0];
@@ -187,12 +198,13 @@ export async function replyToThread(input: { threadId: string; body: string; nam
   return getThread(input.threadId);
 }
 
-export async function markThreadsRead(role: "student" | "rep", sessionId?: string): Promise<{ updated: number }> {
+export async function markThreadsRead(role: "student" | "rep", name?: string): Promise<{ updated: number }> {
   if (role === "student") {
-    if (!sessionId) throw new Error("Session is required");
+    if (!name) throw new Error("Name is required");
+    const ownerKey = buildDemoOwnerKey("student", name);
     const rows = (await sql`
       update demo_threads set student_read_at = now()
-      where status = 'answered' and student_read_at is null and session_id = ${sessionId}
+      where status = 'answered' and student_read_at is null and owner_key = ${ownerKey}
       returning id
     `) as unknown as Array<{ id: string }>;
     return { updated: rows.length };
@@ -208,7 +220,7 @@ export async function markThreadsRead(role: "student" | "rep", sessionId?: strin
 export async function deleteThread(threadId: string): Promise<{ deleted: boolean }> {
   const rows = (await sql`
     delete from demo_threads
-    where id = ${threadId} and status <> 'needs_rep'
+    where id = ${threadId} and status = 'answered'
     returning id
   `) as unknown as Array<{ id: string }>;
   return { deleted: rows.length > 0 };
@@ -217,7 +229,7 @@ export async function deleteThread(threadId: string): Promise<{ deleted: boolean
 export async function clearHistory(): Promise<{ deleted: number }> {
   const rows = (await sql`
     delete from demo_threads
-    where status <> 'needs_rep'
+    where status = 'answered'
     returning id
   `) as unknown as Array<{ id: string }>;
   return { deleted: rows.length };

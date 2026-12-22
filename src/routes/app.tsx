@@ -6,13 +6,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, Send, Sparkles } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale } from "@/lib/i18n";
 import { demoThreadsQuery } from "@/lib/queries";
 import { createDemoThread } from "@/lib/demo-chat.functions";
 import type { DemoChatMessage, DemoChatThread } from "@/lib/demo-chat";
-import { DEMO_ROLE_KEY, readDemoName, readDemoSession, saveDemoName } from "@/lib/demo-identity";
+import { DEMO_ROLE_KEY, readDemoName } from "@/lib/demo-identity";
 
 type AuthorRole = "student" | "rep";
 
@@ -22,7 +21,6 @@ function StudentApp() {
   const queryClient = useQueryClient();
   const [ready, setReady] = useState(false);
   const [role, setRole] = useState<AuthorRole>("student");
-  const [sessionId, setSessionId] = useState("");
   const [name, setName] = useState("");
   const [urgent, setUrgent] = useState(false);
   const [draft, setDraft] = useState("");
@@ -33,20 +31,19 @@ function StudentApp() {
 
   useEffect(() => {
     const storedRole = localStorage.getItem(DEMO_ROLE_KEY);
-    const storedSession = readDemoSession();
-    if ((storedRole !== "student" && storedRole !== "rep") || !storedSession) {
+    const storedName = readDemoName();
+    if ((storedRole !== "student" && storedRole !== "rep") || !storedName) {
       void navigate({ to: "/auth", replace: true });
       return;
     }
     setRole(storedRole);
-    setSessionId(storedSession);
-    setName(readDemoName());
+    setName(storedName);
     setReady(true);
   }, [navigate]);
 
-  const threadsQuery = useQuery({ ...demoThreadsQuery(sessionId), enabled: ready && Boolean(sessionId) });
-  const threads = threadsQuery.data ?? [];
   const authorName = name.trim();
+  const threadsQuery = useQuery({ ...demoThreadsQuery(role, authorName), enabled: ready && Boolean(authorName) });
+  const threads = threadsQuery.data ?? [];
   const visibleThreads = threads;
   const activeThread = composing ? null : visibleThreads.find((thread) => thread.id === activeId) ?? visibleThreads[0] ?? null;
   const greeting = authorName
@@ -67,7 +64,7 @@ function StudentApp() {
   const createThread = useMutation({
     mutationFn: createThreadFn,
     onSuccess: (thread) => {
-      queryClient.setQueryData<DemoChatThread[]>(["demo-threads", "session", sessionId], (current) => [
+      queryClient.setQueryData<DemoChatThread[]>(["demo-threads", "owner", role, authorName], (current) => [
         thread,
         ...(current ?? []).filter((item) => item.id !== thread.id),
       ]);
@@ -95,14 +92,13 @@ function StudentApp() {
   };
   function sendMessage() {
     const text = draft.trim();
-    if (!text || !sessionId || createThread.isPending) return;
+    if (!text || createThread.isPending) return;
     if (!authorName) {
       setSendError(pick("اكتب اسمك الأول قبل إرسال المشكلة.", "Enter your name before sending."));
       return;
     }
-    saveDemoName(authorName);
     setSendError(null);
-    createThread.mutate({ data: { text, urgent, name: authorName, role, sessionId } });
+    createThread.mutate({ data: { text, urgent, name: authorName, role } });
   }
 
   return (
@@ -192,17 +188,8 @@ function StudentApp() {
               </div>
             )}
             <div className="mb-2 flex flex-wrap items-center gap-2">
-              <label htmlFor="composer-name" className="text-xs font-medium text-muted-foreground">{pick("اسمك", "Your name")}</label>
-              <Input
-                id="composer-name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                onBlur={() => saveDemoName(name)}
-                placeholder={pick("اكتب اسمك…", "Enter your name…")}
-                autoComplete="name"
-                maxLength={120}
-                className="h-9 max-w-xs rounded-xl bg-background text-sm"
-              />
+              <span className="text-xs font-medium text-muted-foreground">{pick("اسمك", "Your name")}</span>
+              <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">{authorName}</span>
             </div>
             <div className="rounded-2xl border bg-background p-2 focus-within:border-ring">
               <Textarea
@@ -231,7 +218,7 @@ function StudentApp() {
                   <AlertTriangle className="size-4" />
                   {pick("عاجل", "Urgent")}
                 </Button>
-                <Button type="button" size="icon" className="ms-auto rounded-full" onClick={sendMessage} disabled={!draft.trim() || !authorName || !sessionId || createThread.isPending} aria-label={pick("إرسال", "Send")}>
+                <Button type="button" size="icon" className="ms-auto rounded-full" onClick={sendMessage} disabled={!draft.trim() || !authorName || createThread.isPending} aria-label={pick("إرسال", "Send")}>
                   <Send className="size-4 rtl-flip" />
                 </Button>
               </div>

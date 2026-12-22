@@ -12,7 +12,6 @@ import {
   DEMO_ROLE_KEY,
   readDemoName,
   saveDemoName,
-  startDemoSession,
 } from "@/lib/demo-identity";
 import { useLocale } from "@/lib/i18n";
 
@@ -64,7 +63,6 @@ function AuthPage() {
       if (!trimmed) throw new Error("Name is required");
       localStorage.setItem(DEMO_ROLE_KEY, role);
       saveDemoName(trimmed);
-      startDemoSession();
       return role;
     },
     onSuccess: async (role) => {

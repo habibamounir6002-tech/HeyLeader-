@@ -1,15 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { DemoChatThread } from "@/lib/demo-chat";
+import { buildDemoOwnerKey, type DemoChatThread } from "@/lib/demo-chat";
 
 const authorName = z.string().trim().min(1).max(120);
-const sessionId = z.string().uuid();
+const authorRole = z.enum(["student", "rep"]);
 
 export const listDemoThreads = createServerFn({ method: "GET" })
-  .inputValidator((data) => z.object({ sessionId }).parse(data))
+  .inputValidator((data) => z.object({ name: authorName, role: authorRole }).parse(data))
   .handler(async ({ data }): Promise<DemoChatThread[]> => {
     const { listThreads } = await import("@/lib/demo-chat.server");
-    return listThreads(data.sessionId);
+    return listThreads(buildDemoOwnerKey(data.role, data.name));
   });
 
 export const listRepDemoThreads = createServerFn({ method: "GET" }).handler(async (): Promise<DemoChatThread[]> => {
@@ -22,8 +22,7 @@ export const createDemoThread = createServerFn({ method: "POST" })
     text: z.string().trim().min(1).max(4000),
     urgent: z.boolean(),
     name: authorName,
-    role: z.enum(["student", "rep"]),
-    sessionId,
+    role: authorRole,
   }).parse(data))
   .handler(async ({ data }): Promise<DemoChatThread> => {
     const { createThread } = await import("@/lib/demo-chat.server");
@@ -32,7 +31,6 @@ export const createDemoThread = createServerFn({ method: "POST" })
       urgent: data.urgent,
       name: data.name,
       role: data.role,
-      sessionId: data.sessionId,
     });
   });
 
@@ -49,12 +47,12 @@ export const replyToDemoThread = createServerFn({ method: "POST" })
 
 export const markDemoThreadsRead = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({
-    role: z.enum(["student", "rep"]),
-    sessionId: sessionId.optional(),
+    role: authorRole,
+    name: authorName.optional(),
   }).parse(data))
   .handler(async ({ data }) => {
     const { markThreadsRead } = await import("@/lib/demo-chat.server");
-    return markThreadsRead(data.role, data.sessionId);
+    return markThreadsRead(data.role, data.name);
   });
 
 export const deleteDemoThread = createServerFn({ method: "POST" })
