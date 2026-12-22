@@ -12,7 +12,7 @@ import { useLocale } from "@/lib/i18n";
 import { demoThreadsQuery } from "@/lib/queries";
 import { createDemoThread } from "@/lib/demo-chat.functions";
 import type { DemoChatMessage, DemoChatThread } from "@/lib/demo-chat";
-import { DEMO_ROLE_KEY, readDemoName, saveDemoName } from "@/lib/demo-identity";
+import { DEMO_ROLE_KEY, readDemoName, readDemoSession, saveDemoName } from "@/lib/demo-identity";
 
 type AuthorRole = "student" | "rep";
 
@@ -22,6 +22,7 @@ function StudentApp() {
   const queryClient = useQueryClient();
   const [ready, setReady] = useState(false);
   const [role, setRole] = useState<AuthorRole>("student");
+  const [sessionId, setSessionId] = useState("");
   const [name, setName] = useState("");
   const [urgent, setUrgent] = useState(false);
   const [draft, setDraft] = useState("");
@@ -32,21 +33,21 @@ function StudentApp() {
 
   useEffect(() => {
     const storedRole = localStorage.getItem(DEMO_ROLE_KEY);
-    if (storedRole !== "student" && storedRole !== "rep") {
+    const storedSession = readDemoSession();
+    if ((storedRole !== "student" && storedRole !== "rep") || !storedSession) {
       void navigate({ to: "/auth", replace: true });
       return;
     }
     setRole(storedRole);
+    setSessionId(storedSession);
     setName(readDemoName());
     setReady(true);
   }, [navigate]);
 
-  const threadsQuery = useQuery({ ...demoThreadsQuery(), enabled: ready });
+  const threadsQuery = useQuery({ ...demoThreadsQuery(sessionId), enabled: ready && Boolean(sessionId) });
   const threads = threadsQuery.data ?? [];
   const authorName = name.trim();
-  const visibleThreads = role === "rep"
-    ? threads.filter((thread) => thread.authorRole === "rep" && (!authorName || thread.authorName === authorName))
-    : threads;
+  const visibleThreads = threads;
   const activeThread = composing ? null : visibleThreads.find((thread) => thread.id === activeId) ?? visibleThreads[0] ?? null;
   const greeting = authorName
     ? role === "rep"
@@ -66,7 +67,7 @@ function StudentApp() {
   const createThread = useMutation({
     mutationFn: createThreadFn,
     onSuccess: (thread) => {
-      queryClient.setQueryData<DemoChatThread[]>(["demo-threads"], (current) => [
+      queryClient.setQueryData<DemoChatThread[]>(["demo-threads", "session", sessionId], (current) => [
         thread,
         ...(current ?? []).filter((item) => item.id !== thread.id),
       ]);
@@ -94,14 +95,14 @@ function StudentApp() {
   };
   function sendMessage() {
     const text = draft.trim();
-    if (!text || createThread.isPending) return;
+    if (!text || !sessionId || createThread.isPending) return;
     if (!authorName) {
       setSendError(pick("اكتب اسمك الأول قبل إرسال المشكلة.", "Enter your name before sending."));
       return;
     }
     saveDemoName(authorName);
     setSendError(null);
-    createThread.mutate({ data: { text, urgent, name: authorName, role } });
+    createThread.mutate({ data: { text, urgent, name: authorName, role, sessionId } });
   }
 
   return (
@@ -230,7 +231,7 @@ function StudentApp() {
                   <AlertTriangle className="size-4" />
                   {pick("عاجل", "Urgent")}
                 </Button>
-                <Button type="button" size="icon" className="ms-auto rounded-full" onClick={sendMessage} disabled={!draft.trim() || !authorName || createThread.isPending} aria-label={pick("إرسال", "Send")}>
+                <Button type="button" size="icon" className="ms-auto rounded-full" onClick={sendMessage} disabled={!draft.trim() || !authorName || !sessionId || createThread.isPending} aria-label={pick("إرسال", "Send")}>
                   <Send className="size-4 rtl-flip" />
                 </Button>
               </div>

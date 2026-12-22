@@ -386,7 +386,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
       <div class="card">
         <span class="tag">ليدر الدفعة</span>
         <h3>يرد من الـ <bdi>inbox</bdi> ويراجع الـ <bdi>History</bdi></h3>
-        <p>يفتح <code>/rep</code>، يشوف الطلبات اللي محتاجة رد في تبويب «الواردة»، يكتب رده باسمه → الحالة تتحول لـ <span class="pill green">answered</span> وتنتقل لتبويب <bdi>History</bdi> للقراءة فقط.</p>
+        <p>يفتح <code>/rep</code>، يشوف الطلبات اللي محتاجة رد في تبويب «الواردة»، يكتب رده باسمه → الحالة تتحول لـ <span class="pill green">answered</span> وتنتقل لتبويب <bdi>History</bdi>، وفيه أيقونة سلة لحذف أي محادثة وزر «مسح الكل».</p>
       </div>
     </div>
 
@@ -394,8 +394,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
       <span class="t">آخر تحديث في المشروع</span>
       <ul>
         <li><strong>الاسم والدور:</strong> الدخول من <code>/auth</code> بيتطلب كتابة الاسم، والاسم متخزن مع الـ thread والرسايل (<code>author_name</code> و<code>author_role</code>).</li>
-        <li><strong>History لليدر:</strong> شاشة <code>/rep</code> فيها تبويبين: الواردة (<code>needs_rep</code>) و<bdi>History</bdi> (المحادثات <code>answered</code> و<code>ai_answered</code>) للقراءة فقط.</li>
+        <li><strong>History لليدر:</strong> شاشة <code>/rep</code> فيها تبويبين: الواردة (<code>needs_rep</code>) و<bdi>History</bdi> (المحادثات <code>answered</code> و<code>ai_answered</code>) مع أيقونة حذف لكل محادثة وزر «مسح الكل».</li>
         <li><strong>الليدر يكتب مشكلة:</strong> من <code>/app</code> باسمه، وبتظهر في قائمته وفي صندوق الدفعة.</li>
+        <li><strong>شات جديد لكل دخول:</strong> كل تسجيل دخول بياخد <code>session_id</code> جديد في <code>sessionStorage</code>، وقائمة الشات في <code>/app</code> بتجيب محادثات الجلسة دي بس — حتى لو دخل شخص تاني من نفس الجهاز.</li>
         <li><strong>الداتا الوهمية:</strong> صفوف الداتابيز التجريبية اتشالت، والأسماء الثابتة القديمة (ليلى/ندى/سلمى) اتشالت من الواجهات النشطة.</li>
       </ul>
     </div>
@@ -444,7 +445,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
       <span class="t">خليك صادق في المناقشة</span>
       الرد الفوري <b>مش</b> <bdi>AI</bdi> حقيقي؛ هو مطابقة كلمات مفتاحية (<bdi>regex</bdi>).
       كود <bdi>Gemini</bdi> (<code>src/lib/ai/</code>) ونظام تذاكر <bdi>Supabase</bdi> مع <bdi>RLS</bdi> موجودين في المشروع لكن <b>مش مربوطين</b> بالواجهة الحالية.
-      والدخول كله <bdi>demo</bdi> والدور متخزن في <bdi>localStorage</bdi>.
+      والدخول كله <bdi>demo</bdi> والدور متخزن في <bdi>localStorage</bdi>، والـ <code>session_id</code> في <code>sessionStorage</code> وبيتغير مع كل دخول.
     </div>
   </div>
 </section>
@@ -732,6 +733,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   urgent boolean <span class="kw">not null default</span> false,
   status text <span class="kw">not null default</span> <span class="st">'needs_rep'</span>
     <span class="kw">check</span> (status <span class="kw">in</span> (<span class="st">'ai_answered'</span>, <span class="st">'needs_rep'</span>, <span class="st">'answered'</span>)),
+  session_id text,
   student_read_at timestamptz,
   rep_read_at timestamptz,
   created_at timestamptz <span class="kw">not null default</span> now(),
@@ -750,7 +752,11 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 
 <span class="cm">-- derived from the code, verify it</span>
 <span class="kw">create index if not exists</span> demo_messages_thread_id_idx
-  <span class="kw">on</span> demo_messages (thread_id, id);</pre>
+  <span class="kw">on</span> demo_messages (thread_id, id);
+
+<span class="cm">-- derived from the code, verify it</span>
+<span class="kw">create index if not exists</span> demo_threads_session_id_idx
+  <span class="kw">on</span> demo_threads (session_id, updated_at <span class="kw">desc</span>);</pre>
 
       <div class="subhead">الأعمدة ببساطة</div>
       <div class="table-wrap">
@@ -759,8 +765,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
           <tbody>
             <tr>
               <td><code>demo_threads</code></td>
-              <td><code>id, title, details, author_name, author_role, urgent, status, student_read_at, rep_read_at, created_at, updated_at</code></td>
-              <td>كل مشكلة/محادثة: عنوانها، تفاصيلها، اسم صاحبها ودوره (<code>student</code>/<code>rep</code>)، عاجلة ولا لأ، حالتها، ومين قرأها وإمتى.</td>
+              <td><code>id, title, details, author_name, author_role, urgent, status, session_id, student_read_at, rep_read_at, created_at, updated_at</code></td>
+              <td>كل مشكلة/محادثة: عنوانها، تفاصيلها، اسم صاحبها ودوره (<code>student</code>/<code>rep</code>)، عاجلة ولا لأ، حالتها، جلسة الدخول بتاعتها (<code>session_id</code>)، ومين قرأها وإمتى.</td>
             </tr>
             <tr>
               <td><code>demo_messages</code></td>
@@ -786,6 +792,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
          <span class="kw">where</span> m.thread_id = t.id
        ), <span class="st">'[]'</span>::json) <span class="kw">as</span> messages
 <span class="kw">from</span> demo_threads t
+<span class="kw">where</span> t.session_id = $1  <span class="cm">-- محادثات جلسة الدخول الحالية في /app (الليدر بيجيب الكل)</span>
 <span class="kw">order by</span> t.updated_at <span class="kw">desc</span>;</pre>
 
       <div class="subhead">اتعمل إزاي خطوة بخطوة</div>
@@ -1129,7 +1136,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
       <li><strong>فحص الـ input:</strong> <bdi>Zod</bdi> يتأكد إن <code>threadId</code> شكل UUID صحيح، النص من 1 لـ 4000 حرف، والاسم من 1 لـ 120 حرف.</li>
       <li><strong>جملة SQL واحدة (CTE):</strong> بتحدّث الـ thread من <code>needs_rep</code> لـ <code>answered</code> وتضيف رسالة <code>role = 'rep'</code> مع <code>author_name</code> — والإضافة بتحصل بس لو الحالة لسه <code>needs_rep</code>.</li>
       <li><strong>الطالب يشوف الرد:</strong> الـ <bdi>polling</bdi> في <code>/app</code> بيجيب المحادثات المحدثة تلقائيًا، والرد بيظهر للطالب باسم الليدر. أعمدة القراءة (<code>student_read_at</code> و<code>rep_read_at</code>) بتسجل مين قرأ وإمتى.</li>
-      <li><strong>History:</strong> بعد الرد المحادثة تختفي من «الواردة» وتظهر في تبويب <bdi>History</bdi> عند الليدر، والمحادثات <code>ai_answered</code> بتظهر فيه كمان — الاتنين للقراءة فقط.</li>
+      <li><strong>History:</strong> بعد الرد المحادثة تختفي من «الواردة» وتظهر في تبويب <bdi>History</bdi> عند الليدر، والمحادثات <code>ai_answered</code> بتظهر فيه كمان. من الـ History يقدر الليدر يحذف محادثة بأيقونة السلة أو يمسح الكل.</li>
     </ol>
 
     <div class="callout warn">
@@ -1207,7 +1214,7 @@ DATABASE_URL=<span class="st">"postgresql://user:password@host/db?sslmode=requir
           <li><bdi>Neon</bdi> (<bdi>serverless Postgres</bdi> — <b>free plan</b>).</li>
           <li><bdi>driver</bdi>: <code>@neondatabase/serverless</code>.</li>
           <li><code>DATABASE_URL</code> على السيرفر فقط.</li>
-          <li>جدولين: <code>demo_threads</code> و<code>demo_messages</code> (فيهم <code>author_name</code> و<code>author_role</code>).</li>
+          <li>جدولين: <code>demo_threads</code> و<code>demo_messages</code> (فيهم <code>author_name</code> و<code>author_role</code> و<code>session_id</code>).</li>
           <li><code>status</code>: <code>ai_answered</code> | <code>needs_rep</code> | <code>answered</code>.</li>
         </ul>
       </div>
@@ -1218,7 +1225,7 @@ DATABASE_URL=<span class="st">"postgresql://user:password@host/db?sslmode=requir
           <li>واجهة API: <code>src/lib/demo-chat.functions.ts</code>.</li>
           <li>سيرفر/داتابيز: <code>src/lib/demo-chat.server.ts</code>.</li>
           <li>منطق وأنواع: <code>src/lib/demo-chat.ts</code>.</li>
-          <li>الاسم والدور في المتصفح: <code>src/lib/demo-identity.ts</code>.</li>
+          <li>الاسم والدور والـ session في المتصفح: <code>src/lib/demo-identity.ts</code>.</li>
         </ul>
       </div>
       <div class="card">
@@ -1235,7 +1242,7 @@ DATABASE_URL=<span class="st">"postgresql://user:password@host/db?sslmode=requir
       </div>
       <div class="card">
         <h3>الدخول</h3>
-        <p><bdi>demo</bdi>: الاسم (<code>sanad_demo_name</code>) والدور (<code>sanad_demo_role</code>) متخزنين في <bdi>localStorage</bdi>، والاسم مطلوب عند كتابة أي مشكلة أو رد. مش auth حقيقي.</p>
+        <p><bdi>demo</bdi>: الاسم (<code>sanad_demo_name</code>) والدور (<code>sanad_demo_role</code>) متخزنين في <bdi>localStorage</bdi>، والـ <code>session_id</code> (<code>sanad_demo_session</code>) في <code>sessionStorage</code> وبيتولد جديد مع كل دخول عشان الشات يبدأ جديد. مش auth حقيقي.</p>
       </div>
       <div class="card">
         <h3>أمان موجود</h3>

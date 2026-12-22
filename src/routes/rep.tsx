@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Send } from "lucide-react";
+import { Send, Trash2 } from "lucide-react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -8,10 +8,10 @@ import { useLocale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { demoThreadsQuery } from "@/lib/queries";
-import { replyToDemoThread } from "@/lib/demo-chat.functions";
+import { demoRepThreadsQuery } from "@/lib/queries";
+import { clearDemoHistory, deleteDemoThread, replyToDemoThread } from "@/lib/demo-chat.functions";
 import type { DemoChatThread } from "@/lib/demo-chat";
-import { DEMO_ROLE_KEY, readDemoName, saveDemoName } from "@/lib/demo-identity";
+import { DEMO_ROLE_KEY, readDemoName, readDemoSession, saveDemoName } from "@/lib/demo-identity";
 
 type RepView = "inbox" | "history";
 
@@ -25,9 +25,10 @@ function RepresentativeApp() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reply, setReply] = useState("");
   const [replyError, setReplyError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (localStorage.getItem(DEMO_ROLE_KEY) !== "rep") {
+    if (localStorage.getItem(DEMO_ROLE_KEY) !== "rep" || !readDemoSession()) {
       void navigate({ to: "/auth", replace: true });
       return;
     }
@@ -35,7 +36,7 @@ function RepresentativeApp() {
     setReady(true);
   }, [navigate]);
 
-  const threadsQuery = useQuery({ ...demoThreadsQuery(), enabled: ready });
+  const threadsQuery = useQuery({ ...demoRepThreadsQuery(), enabled: ready });
   const threads = threadsQuery.data ?? [];
   const authorName = name.trim();
 
@@ -43,7 +44,7 @@ function RepresentativeApp() {
   const sendReplyMutation = useMutation({
     mutationFn: replyFn,
     onSuccess: (thread) => {
-      queryClient.setQueryData<DemoChatThread[]>(["demo-threads"], (current) =>
+      queryClient.setQueryData<DemoChatThread[]>(["demo-threads", "rep"], (current) =>
         (current ?? []).map((item) => (item.id === thread.id ? thread : item)),
       );
       void queryClient.invalidateQueries({ queryKey: ["demo-threads"] });
@@ -52,6 +53,32 @@ function RepresentativeApp() {
     },
     onError: (error) => {
       setReplyError(error instanceof Error ? error.message : pick("تعذر إرسال الرد. حاول مرة أخرى.", "Could not send the reply. Please try again."));
+    },
+  });
+
+  const deleteThreadFn = useServerFn(deleteDemoThread);
+  const deleteThreadMutation = useMutation({
+    mutationFn: deleteThreadFn,
+    onSuccess: () => {
+      setHistoryError(null);
+      setSelectedId(null);
+      void queryClient.invalidateQueries({ queryKey: ["demo-threads"] });
+    },
+    onError: (error) => {
+      setHistoryError(error instanceof Error ? error.message : pick("تعذر حذف المحادثة. حاول مرة أخرى.", "Could not delete the conversation. Please try again."));
+    },
+  });
+
+  const clearHistoryFn = useServerFn(clearDemoHistory);
+  const clearHistoryMutation = useMutation({
+    mutationFn: () => clearHistoryFn(),
+    onSuccess: () => {
+      setHistoryError(null);
+      setSelectedId(null);
+      void queryClient.invalidateQueries({ queryKey: ["demo-threads"] });
+    },
+    onError: (error) => {
+      setHistoryError(error instanceof Error ? error.message : pick("تعذر مسح الـ History. حاول مرة أخرى.", "Could not clear History. Please try again."));
     },
   });
 
@@ -87,6 +114,20 @@ function RepresentativeApp() {
     sendReplyMutation.mutate({ data: { threadId: selected.id, body: text, name: authorName } });
   }
 
+  function removeHistoryThread(thread: DemoChatThread) {
+    if (deleteThreadMutation.isPending) return;
+    const confirmed = window.confirm(pick(`حذف «${thread.title}» من الـ History؟`, `Delete "${thread.title}" from History?`));
+    if (!confirmed) return;
+    deleteThreadMutation.mutate({ data: { threadId: thread.id } });
+  }
+
+  function removeAllHistory() {
+    if (clearHistoryMutation.isPending || historyThreads.length === 0) return;
+    const confirmed = window.confirm(pick("مسح كل محادثات الـ History؟", "Clear all History conversations?"));
+    if (!confirmed) return;
+    clearHistoryMutation.mutate();
+  }
+
   return (
     <DashboardShell account={account}>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -96,56 +137,90 @@ function RepresentativeApp() {
             {view === "inbox" ? pick("المشكلات الواردة", "Incoming tickets") : pick("History", "History")}
           </h1>
         </div>
-        <div className="flex gap-1 rounded-full border bg-card p-1" role="tablist" aria-label={pick("نوع القائمة", "List view")}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === "inbox"}
-            onClick={() => {
-              setView("inbox");
-              setSelectedId(null);
-            }}
-            className={`rounded-full px-4 py-2 text-sm font-medium transition ${view === "inbox" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}
-          >
-            {pick("الواردة", "Inbox")} ({inboxThreads.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === "history"}
-            onClick={() => {
-              setView("history");
-              setSelectedId(null);
-            }}
-            className={`rounded-full px-4 py-2 text-sm font-medium transition ${view === "history" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}
-          >
-            History ({historyThreads.length})
-          </button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {view === "history" && historyThreads.length > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-full text-danger hover:text-danger"
+              onClick={removeAllHistory}
+              disabled={clearHistoryMutation.isPending}
+            >
+              <Trash2 className="size-4" />
+              {pick("مسح الكل", "Clear all")}
+            </Button>
+          )}
+          <div className="flex gap-1 rounded-full border bg-card p-1" role="tablist" aria-label={pick("نوع القائمة", "List view")}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === "inbox"}
+              onClick={() => {
+                setView("inbox");
+                setSelectedId(null);
+              }}
+              className={`rounded-full px-4 py-2 text-sm font-medium transition ${view === "inbox" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}
+            >
+              {pick("الواردة", "Inbox")} ({inboxThreads.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === "history"}
+              onClick={() => {
+                setView("history");
+                setSelectedId(null);
+              }}
+              className={`rounded-full px-4 py-2 text-sm font-medium transition ${view === "history" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}
+            >
+              History ({historyThreads.length})
+            </button>
+          </div>
         </div>
       </div>
       <div className="mt-8 grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
         <aside className="space-y-3">
+          {historyError && (
+            <p className="rounded-xl bg-danger/10 px-3 py-2 text-xs text-danger" role="alert">{historyError}</p>
+          )}
           {listedThreads.map((thread) => (
-            <button
+            <div
               key={thread.id}
-              type="button"
-              onClick={() => setSelectedId(thread.id)}
-              className={`w-full rounded-2xl border p-4 text-start ${selected?.id === thread.id ? "border-primary bg-card shadow-sm" : "bg-card/60 hover:bg-card"}`}
+              className={`flex items-start gap-2 rounded-2xl border p-3 ${selected?.id === thread.id ? "border-primary bg-card shadow-sm" : "bg-card/60 hover:bg-card"}`}
             >
-              <div className="flex items-center justify-between gap-3">
-                <p className="line-clamp-2 text-sm font-semibold">{thread.title}</p>
-                {thread.urgent && view === "inbox" && (
-                  <span className="rounded-full bg-danger/10 px-2 py-1 text-xs text-danger">{pick("عاجل", "Urgent")}</span>
-                )}
-                {view === "history" && (
-                  <span className="shrink-0 rounded-full bg-secondary px-2 py-1 text-xs text-muted-foreground">{statusLabel(thread)}</span>
-                )}
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {thread.authorRole === "rep" ? pick("ليدر الدفعة", "Cohort leader") : pick("طالب", "Student")} · {thread.authorName}
-              </p>
-              <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{thread.details}</p>
-            </button>
+              <button
+                type="button"
+                onClick={() => setSelectedId(thread.id)}
+                className="min-w-0 flex-1 rounded-xl p-1 text-start"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <p className="line-clamp-2 text-sm font-semibold">{thread.title}</p>
+                  {thread.urgent && view === "inbox" && (
+                    <span className="rounded-full bg-danger/10 px-2 py-1 text-xs text-danger">{pick("عاجل", "Urgent")}</span>
+                  )}
+                  {view === "history" && (
+                    <span className="shrink-0 rounded-full bg-secondary px-2 py-1 text-xs text-muted-foreground">{statusLabel(thread)}</span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {thread.authorRole === "rep" ? pick("ليدر الدفعة", "Cohort leader") : pick("طالب", "Student")} · {thread.authorName}
+                </p>
+                <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{thread.details}</p>
+              </button>
+              {view === "history" && (
+                <button
+                  type="button"
+                  onClick={() => removeHistoryThread(thread)}
+                  disabled={deleteThreadMutation.isPending}
+                  className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-danger/10 hover:text-danger disabled:opacity-50"
+                  aria-label={pick(`حذف ${thread.title} من الـ History`, `Delete ${thread.title} from History`)}
+                  title={pick("حذف من الـ History", "Delete from History")}
+                >
+                  <Trash2 className="size-4" />
+                </button>
+              )}
+            </div>
           ))}
           {threadsQuery.isLoading && <p className="px-1 py-2 text-xs text-muted-foreground">{pick("جارٍ التحميل…", "Loading…")}</p>}
         </aside>
@@ -215,7 +290,7 @@ function RepresentativeApp() {
                 </div>
               ) : (
                 <div className="border-t px-5 py-4 text-xs text-muted-foreground">
-                  {pick("محادثة في الـ History — للقراءة فقط.", "History conversation — read only.")}
+                  {pick("محادثة في الـ History — للعرض فقط. استخدم أيقونة السلة لحذفها.", "History conversation — view only. Use the trash icon to delete it.")}
                 </div>
               )}
             </>

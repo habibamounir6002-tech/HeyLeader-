@@ -66,27 +66,56 @@ function mapThread(row: RawThread): DemoChatThread {
   };
 }
 
-export async function listThreads(): Promise<DemoChatThread[]> {
-  const rows = (await sql`
-    select t.id, t.title, t.details, t.author_name, t.author_role,
-           t.urgent, t.status,
-           t.student_read_at, t.rep_read_at, t.created_at, t.updated_at,
-           coalesce((
-             select json_agg(json_build_object(
-               'id', m.id::text,
-               'role', m.role,
-               'text', m.body,
-               'authorName', m.author_name,
-               'createdAt', m.created_at
-             ) order by m.id asc)
-             from demo_messages m
-             where m.thread_id = t.id
-           ), '[]'::json) as messages
-    from demo_threads t
-    order by t.updated_at desc, t.created_at desc
-    limit 200
-  `) as unknown as RawThread[];
+async function selectThreads(sessionId?: string): Promise<DemoChatThread[]> {
+  const rows = sessionId
+    ? (await sql`
+        select t.id, t.title, t.details, t.author_name, t.author_role,
+               t.urgent, t.status,
+               t.student_read_at, t.rep_read_at, t.created_at, t.updated_at,
+               coalesce((
+                 select json_agg(json_build_object(
+                   'id', m.id::text,
+                   'role', m.role,
+                   'text', m.body,
+                   'authorName', m.author_name,
+                   'createdAt', m.created_at
+                 ) order by m.id asc)
+                 from demo_messages m
+                 where m.thread_id = t.id
+               ), '[]'::json) as messages
+        from demo_threads t
+        where t.session_id = ${sessionId}
+        order by t.updated_at desc, t.created_at desc
+        limit 200
+      `) as unknown as RawThread[]
+    : (await sql`
+        select t.id, t.title, t.details, t.author_name, t.author_role,
+               t.urgent, t.status,
+               t.student_read_at, t.rep_read_at, t.created_at, t.updated_at,
+               coalesce((
+                 select json_agg(json_build_object(
+                   'id', m.id::text,
+                   'role', m.role,
+                   'text', m.body,
+                   'authorName', m.author_name,
+                   'createdAt', m.created_at
+                 ) order by m.id asc)
+                 from demo_messages m
+                 where m.thread_id = t.id
+               ), '[]'::json) as messages
+        from demo_threads t
+        order by t.updated_at desc, t.created_at desc
+        limit 200
+      `) as unknown as RawThread[];
   return rows.map(mapThread);
+}
+
+export async function listThreads(sessionId: string): Promise<DemoChatThread[]> {
+  return selectThreads(sessionId);
+}
+
+export async function listAllThreads(): Promise<DemoChatThread[]> {
+  return selectThreads();
 }
 
 async function getThread(id: string): Promise<DemoChatThread> {
@@ -118,12 +147,13 @@ export async function createThread(input: {
   urgent: boolean;
   name: string;
   role: DemoAuthorRole;
+  sessionId: string;
 }): Promise<DemoChatThread> {
   const title = input.text.length > 60 ? `${input.text.slice(0, 57)}…` : input.text;
   const { status, reply } = planDemoAiReply(input.text, input.urgent);
   const rows = (await sql`
-    insert into demo_threads (title, details, author_name, author_role, urgent, status)
-    values (${title}, ${input.text}, ${input.name}, ${input.role}, ${input.urgent}, ${status})
+    insert into demo_threads (title, details, author_name, author_role, urgent, status, session_id)
+    values (${title}, ${input.text}, ${input.name}, ${input.role}, ${input.urgent}, ${status}, ${input.sessionId})
     returning id
   `) as unknown as Array<{ id: string }>;
   const created = rows[0];
@@ -157,17 +187,38 @@ export async function replyToThread(input: { threadId: string; body: string; nam
   return getThread(input.threadId);
 }
 
-export async function markThreadsRead(role: "student" | "rep"): Promise<{ updated: number }> {
-  const rows = role === "student"
-    ? (await sql`
-        update demo_threads set student_read_at = now()
-        where status = 'answered' and student_read_at is null
-        returning id
-      `) as unknown as Array<{ id: string }>
-    : (await sql`
-        update demo_threads set rep_read_at = now()
-        where status = 'needs_rep' and rep_read_at is null
-        returning id
-      `) as unknown as Array<{ id: string }>;
+export async function markThreadsRead(role: "student" | "rep", sessionId?: string): Promise<{ updated: number }> {
+  if (role === "student") {
+    if (!sessionId) throw new Error("Session is required");
+    const rows = (await sql`
+      update demo_threads set student_read_at = now()
+      where status = 'answered' and student_read_at is null and session_id = ${sessionId}
+      returning id
+    `) as unknown as Array<{ id: string }>;
+    return { updated: rows.length };
+  }
+  const rows = (await sql`
+    update demo_threads set rep_read_at = now()
+    where status = 'needs_rep' and rep_read_at is null
+    returning id
+  `) as unknown as Array<{ id: string }>;
   return { updated: rows.length };
+}
+
+export async function deleteThread(threadId: string): Promise<{ deleted: boolean }> {
+  const rows = (await sql`
+    delete from demo_threads
+    where id = ${threadId} and status <> 'needs_rep'
+    returning id
+  `) as unknown as Array<{ id: string }>;
+  return { deleted: rows.length > 0 };
+}
+
+export async function clearHistory(): Promise<{ deleted: number }> {
+  const rows = (await sql`
+    delete from demo_threads
+    where status <> 'needs_rep'
+    returning id
+  `) as unknown as Array<{ id: string }>;
+  return { deleted: rows.length };
 }
