@@ -6,19 +6,23 @@ import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, Send, Sparkles } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale } from "@/lib/i18n";
 import { demoThreadsQuery } from "@/lib/queries";
 import { createDemoThread } from "@/lib/demo-chat.functions";
 import type { DemoChatMessage, DemoChatThread } from "@/lib/demo-chat";
+import { DEMO_ROLE_KEY, readDemoName, saveDemoName } from "@/lib/demo-identity";
 
-const GREETING = "أهلاً ليلى، اكتب مشكلتك بكلامك الطبيعي وسأساعدك في تحديد المسار الصحيح.";
+type AuthorRole = "student" | "rep";
 
 function StudentApp() {
   const { pick } = useLocale();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [ready, setReady] = useState(false);
+  const [role, setRole] = useState<AuthorRole>("student");
+  const [name, setName] = useState("");
   const [urgent, setUrgent] = useState(false);
   const [draft, setDraft] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -27,18 +31,30 @@ function StudentApp() {
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (localStorage.getItem("sanad_demo_role") !== "student") {
+    const storedRole = localStorage.getItem(DEMO_ROLE_KEY);
+    if (storedRole !== "student" && storedRole !== "rep") {
       void navigate({ to: "/auth", replace: true });
       return;
     }
+    setRole(storedRole);
+    setName(readDemoName());
     setReady(true);
   }, [navigate]);
 
   const threadsQuery = useQuery({ ...demoThreadsQuery(), enabled: ready });
   const threads = threadsQuery.data ?? [];
-  const activeThread = composing ? null : threads.find((thread) => thread.id === activeId) ?? threads[0] ?? null;
+  const authorName = name.trim();
+  const visibleThreads = role === "rep"
+    ? threads.filter((thread) => thread.authorRole === "rep" && (!authorName || thread.authorName === authorName))
+    : threads;
+  const activeThread = composing ? null : visibleThreads.find((thread) => thread.id === activeId) ?? visibleThreads[0] ?? null;
+  const greeting = authorName
+    ? role === "rep"
+      ? pick(`أهلاً ${authorName}، اكتب مشكلتك كليدر دفعة وسأساعدك في تحديد المسار الصحيح.`, `Hi ${authorName}, write your problem as a cohort leader and I will help route it.`)
+      : pick(`أهلاً ${authorName}، اكتب مشكلتك بكلامك الطبيعي وسأساعدك في تحديد المسار الصحيح.`, `Hi ${authorName}, describe your problem naturally and I will help route it.`)
+    : pick("أهلاً، اكتب اسمك ومشكلتك وسأساعدك في تحديد المسار الصحيح.", "Hi, enter your name and describe your problem and I will help route it.");
   const messages: Array<DemoChatMessage & { key: string }> = [
-    { key: "greeting", id: "greeting", role: "ai" as const, text: GREETING, createdAt: "" },
+    { key: "greeting", id: "greeting", role: "ai" as const, text: greeting, authorName: null, createdAt: "" },
     ...(activeThread?.messages ?? []).map((message) => ({ ...message, key: message.id })),
   ];
 
@@ -68,19 +84,24 @@ function StudentApp() {
 
   if (!ready) return null;
   const account = {
-    id: "demo-student",
-    fullName: pick("ليلى حسن", "Layla Hassan"),
+    id: role === "rep" ? "demo-leader" : "demo-student",
+    fullName: authorName || (role === "rep" ? pick("ليدر الدفعة", "Cohort leader") : pick("طالب", "Student")),
     cohortId: "demo-cohort",
-    cohortName: pick("دفعة تجريبية", "Demo cohort"),
-    role: "student" as const,
+    cohortName: null,
+    role,
     isDemo: true,
     preferredLanguage: "ar" as const,
   };
   function sendMessage() {
     const text = draft.trim();
     if (!text || createThread.isPending) return;
+    if (!authorName) {
+      setSendError(pick("اكتب اسمك الأول قبل إرسال المشكلة.", "Enter your name before sending."));
+      return;
+    }
+    saveDemoName(authorName);
     setSendError(null);
-    createThread.mutate({ data: { text, urgent } });
+    createThread.mutate({ data: { text, urgent, name: authorName, role } });
   }
 
   return (
@@ -88,8 +109,8 @@ function StudentApp() {
       <div className="grid min-h-[calc(100vh-8.5rem)] gap-4 xl:grid-cols-[250px_minmax(0,1fr)]">
         <aside className="hidden rounded-3xl border bg-card p-4 xl:block">
           <div className="flex items-center justify-between">
-            <p className="font-semibold">{pick("مشاكلي", "My tickets")}</p>
-            <span className="rounded-full bg-secondary px-2 py-1 text-xs">{threads.length}</span>
+            <p className="font-semibold">{role === "rep" ? pick("طلباتي", "My requests") : pick("مشاكلي", "My tickets")}</p>
+            <span className="rounded-full bg-secondary px-2 py-1 text-xs">{visibleThreads.length}</span>
           </div>
           <div className="mt-4 space-y-2">
             <button
@@ -102,7 +123,7 @@ function StudentApp() {
             >
               {pick("+ مشكلة جديدة", "+ New problem")}
             </button>
-            {threads.map((thread) => (
+            {visibleThreads.map((thread) => (
               <button
                 key={thread.id}
                 type="button"
@@ -114,7 +135,7 @@ function StudentApp() {
               >
                 <p className="line-clamp-2 text-sm font-medium">{thread.title}</p>
                 <p className="mt-2 line-clamp-1 text-xs text-muted-foreground">
-                  {thread.status === "answered" ? pick("رد المندوب", "Representative replied") : thread.status === "needs_rep" ? pick("بانتظار المندوب", "Waiting for representative") : pick("إجابة فورية", "Instant answer")}
+                  {thread.status === "answered" ? pick("رد الليدر", "Leader replied") : thread.status === "needs_rep" ? pick("بانتظار الليدر", "Waiting for leader") : pick("إجابة فورية", "Instant answer")}
                 </p>
               </button>
             ))}
@@ -133,7 +154,16 @@ function StudentApp() {
             {messages.map((message) => (
               <div key={message.key} className={message.role === "student" ? "ms-auto max-w-[85%]" : "me-auto max-w-[90%]"}>
                 {message.role === "ai" && <p className="mb-2 text-xs font-semibold text-muted-foreground">{pick("HeyLeader", "HeyLeader")}</p>}
-                {message.role === "rep" && <p className="mb-2 text-xs font-semibold text-muted-foreground">{pick("مندوب الدفعة", "Cohort representative")}</p>}
+                {message.role === "student" && (
+                  <p className="mb-2 text-xs font-semibold text-muted-foreground">{message.authorName || authorName || pick("أنت", "You")}</p>
+                )}
+                {message.role === "rep" && (
+                  <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                    {message.authorName
+                      ? pick(`ليدر الدفعة — ${message.authorName}`, `Cohort leader — ${message.authorName}`)
+                      : pick("ليدر الدفعة", "Cohort leader")}
+                  </p>
+                )}
                 <div className={message.role === "student"
                   ? "rounded-3xl rounded-ee-sm bg-primary px-4 py-3 text-sm leading-7 text-primary-foreground"
                   : message.role === "rep"
@@ -160,6 +190,19 @@ function StudentApp() {
                 {pick("تم وضع الحالة كحالة عاجلة", "Marked as urgent")}
               </div>
             )}
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <label htmlFor="composer-name" className="text-xs font-medium text-muted-foreground">{pick("اسمك", "Your name")}</label>
+              <Input
+                id="composer-name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                onBlur={() => saveDemoName(name)}
+                placeholder={pick("اكتب اسمك…", "Enter your name…")}
+                autoComplete="name"
+                maxLength={120}
+                className="h-9 max-w-xs rounded-xl bg-background text-sm"
+              />
+            </div>
             <div className="rounded-2xl border bg-background p-2 focus-within:border-ring">
               <Textarea
                 value={draft}
@@ -187,7 +230,7 @@ function StudentApp() {
                   <AlertTriangle className="size-4" />
                   {pick("عاجل", "Urgent")}
                 </Button>
-                <Button type="button" size="icon" className="ms-auto rounded-full" onClick={sendMessage} disabled={!draft.trim() || createThread.isPending} aria-label={pick("إرسال", "Send")}>
+                <Button type="button" size="icon" className="ms-auto rounded-full" onClick={sendMessage} disabled={!draft.trim() || !authorName || createThread.isPending} aria-label={pick("إرسال", "Send")}>
                   <Send className="size-4 rtl-flip" />
                 </Button>
               </div>

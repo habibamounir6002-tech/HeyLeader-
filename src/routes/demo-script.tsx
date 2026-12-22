@@ -20,7 +20,7 @@ function DemoGuide() {
     <div className="min-h-screen">
       <header className="border-b"><div className="container-sanad flex h-20 items-center justify-between"><Brand /><LanguageToggle /></div></header>
       <main className="container-sanad py-16 sm:py-24">
-        <div className="max-w-3xl"><p className="text-sm font-semibold text-muted-foreground">{pick("دليل العرض", "Demo guide")}</p><h1 className="mt-4 text-4xl font-semibold sm:text-6xl">{pick("خمس مشاكل. خمس قرارات.", "Five problems. Five decisions.")}</h1><p className="mt-5 text-lg text-muted-foreground">{pick("ادخل كطالب وانسخ أي مثال. كل البيانات والأسماء في هذه النسخة وهمية.", "Enter as a student and copy any example. Every record and name in this demo is fake.")}</p></div>
+        <div className="max-w-3xl"><p className="text-sm font-semibold text-muted-foreground">{pick("دليل العرض", "Demo guide")}</p><h1 className="mt-4 text-4xl font-semibold sm:text-6xl">{pick("خمس مشاكل. خمس قرارات.", "Five problems. Five decisions.")}</h1><p className="mt-5 text-lg text-muted-foreground">{pick("ادخل كطالب أو كليدر دفعة وانسخ أي مثال. الأمثلة هنا توضيحية بس.", "Enter as a student or cohort leader and copy any example. These examples are illustrative only.")}</p></div>
         <div className="mt-8 max-w-xl"><DemoNotice /></div>
         <div className="mt-12 space-y-4">
           {samples.map((sample, index) => <article key={sample[0]} className="grid gap-4 rounded-2xl border bg-card p-6 sm:grid-cols-[auto_1fr_auto] sm:items-center"><span className="font-mono text-sm text-muted-foreground">0{index + 1}</span><div><h2 className="text-lg font-semibold">{pick(sample[0], sample[2])}</h2><p className="mt-1 text-sm text-muted-foreground">{pick("القرار المتوقع", "Expected decision")}</p></div><span className="inline-flex items-center gap-2 rounded-full bg-lime/30 px-3 py-1.5 text-sm font-medium"><CheckCircle2 className="size-4" />{pick(sample[1], sample[3])}</span></article>)}
@@ -34,9 +34,9 @@ function DemoGuide() {
 export const Route = createFileRoute("/demo-script")({
   head: () => ({ meta: [
     { title: "دليل تجربة HeyLeader" },
-    { name: "description", content: "خمس مشاكل تجريبية توضح قرارات الفرز الذكي في HeyLeader." },
+    { name: "description", content: "خمس مشاكل توضيحية توضح قرارات الفرز الذكي في HeyLeader." },
     { property: "og:title", content: "دليل تجربة HeyLeader" },
-    { property: "og:description", content: "جرّب قرارات HeyLeader الخمسة ببيانات وهمية." },
+    { property: "og:description", content: "جرّب قرارات HeyLeader الخمسة بأمثلة توضيحية." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }),

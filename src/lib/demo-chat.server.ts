@@ -1,6 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import {
   planDemoAiReply,
+  type DemoAuthorRole,
   type DemoChatThread,
   type DemoMessageRole,
   type DemoThreadStatus,
@@ -11,12 +12,20 @@ if (!databaseUrl) throw new Error("DATABASE_URL is not set");
 
 const sql = neon(databaseUrl);
 
-type RawMessage = { id: string; role: DemoMessageRole; text: string; createdAt: string | Date };
+type RawMessage = {
+  id: string;
+  role: DemoMessageRole;
+  text: string;
+  authorName: string | null;
+  createdAt: string | Date;
+};
 
 type RawThread = {
   id: string;
   title: string;
   details: string;
+  author_name: string;
+  author_role: DemoAuthorRole;
   urgent: boolean;
   status: DemoThreadStatus;
   student_read_at: string | Date | null;
@@ -39,6 +48,8 @@ function mapThread(row: RawThread): DemoChatThread {
     id: row.id,
     title: row.title,
     details: row.details,
+    authorName: row.author_name,
+    authorRole: row.author_role,
     urgent: row.urgent,
     status: row.status,
     studentReadAt: row.student_read_at ? toIso(row.student_read_at) : null,
@@ -49,6 +60,7 @@ function mapThread(row: RawThread): DemoChatThread {
       id: String(message.id),
       role: message.role,
       text: message.text,
+      authorName: message.authorName ?? null,
       createdAt: toIso(message.createdAt),
     })),
   };
@@ -56,13 +68,15 @@ function mapThread(row: RawThread): DemoChatThread {
 
 export async function listThreads(): Promise<DemoChatThread[]> {
   const rows = (await sql`
-    select t.id, t.title, t.details, t.urgent, t.status,
+    select t.id, t.title, t.details, t.author_name, t.author_role,
+           t.urgent, t.status,
            t.student_read_at, t.rep_read_at, t.created_at, t.updated_at,
            coalesce((
              select json_agg(json_build_object(
                'id', m.id::text,
                'role', m.role,
                'text', m.body,
+               'authorName', m.author_name,
                'createdAt', m.created_at
              ) order by m.id asc)
              from demo_messages m
@@ -77,13 +91,15 @@ export async function listThreads(): Promise<DemoChatThread[]> {
 
 async function getThread(id: string): Promise<DemoChatThread> {
   const rows = (await sql`
-    select t.id, t.title, t.details, t.urgent, t.status,
+    select t.id, t.title, t.details, t.author_name, t.author_role,
+           t.urgent, t.status,
            t.student_read_at, t.rep_read_at, t.created_at, t.updated_at,
            coalesce((
              select json_agg(json_build_object(
                'id', m.id::text,
                'role', m.role,
                'text', m.body,
+               'authorName', m.author_name,
                'createdAt', m.created_at
              ) order by m.id asc)
              from demo_messages m
@@ -97,24 +113,30 @@ async function getThread(id: string): Promise<DemoChatThread> {
   return mapThread(row);
 }
 
-export async function createThread(input: { text: string; urgent: boolean }): Promise<DemoChatThread> {
+export async function createThread(input: {
+  text: string;
+  urgent: boolean;
+  name: string;
+  role: DemoAuthorRole;
+}): Promise<DemoChatThread> {
   const title = input.text.length > 60 ? `${input.text.slice(0, 57)}…` : input.text;
   const { status, reply } = planDemoAiReply(input.text, input.urgent);
   const rows = (await sql`
-    insert into demo_threads (title, details, urgent, status)
-    values (${title}, ${input.text}, ${input.urgent}, ${status})
+    insert into demo_threads (title, details, author_name, author_role, urgent, status)
+    values (${title}, ${input.text}, ${input.name}, ${input.role}, ${input.urgent}, ${status})
     returning id
   `) as unknown as Array<{ id: string }>;
   const created = rows[0];
   if (!created) throw new Error("Thread was not created");
   await sql`
-    insert into demo_messages (thread_id, role, body)
-    values (${created.id}, 'student', ${input.text}), (${created.id}, 'ai', ${reply})
+    insert into demo_messages (thread_id, role, body, author_name)
+    values (${created.id}, 'student', ${input.text}, ${input.name}),
+           (${created.id}, 'ai', ${reply}, null)
   `;
   return getThread(created.id);
 }
 
-export async function replyToThread(input: { threadId: string; body: string }): Promise<DemoChatThread> {
+export async function replyToThread(input: { threadId: string; body: string; name: string }): Promise<DemoChatThread> {
   const rows = (await sql`
     with target as (
       select id from demo_threads where id = ${input.threadId} and status = 'needs_rep'
@@ -125,8 +147,8 @@ export async function replyToThread(input: { threadId: string; body: string }): 
       where t.id = target.id
       returning t.id
     ), inserted as (
-      insert into demo_messages (thread_id, role, body)
-      select id, 'rep', ${input.body} from updated
+      insert into demo_messages (thread_id, role, body, author_name)
+      select id, 'rep', ${input.body}, ${input.name} from updated
       returning id
     )
     select (select count(*)::int from inserted) as inserted

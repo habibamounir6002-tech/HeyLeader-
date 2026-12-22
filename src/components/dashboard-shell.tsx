@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { demoThreadsQuery, notificationsQuery } from "@/lib/queries";
 import { markNotificationRead } from "@/lib/notifications.functions";
 import { markDemoThreadsRead } from "@/lib/demo-chat.functions";
+import { clearDemoIdentity, DEMO_ROLE_KEY } from "@/lib/demo-identity";
 import { useLocale } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
@@ -31,7 +32,7 @@ export function DashboardShell({ account, children }: DashboardShellProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const isDemo = typeof window !== "undefined" && Boolean(localStorage.getItem("sanad_demo_role"));
+  const isDemo = typeof window !== "undefined" && Boolean(localStorage.getItem(DEMO_ROLE_KEY));
   const demoRole = account.role === "student" || account.role === "rep" ? account.role : null;
   const notifications = useQuery({ ...notificationsQuery(), enabled: !isDemo });
   const demoThreadsQueryResult = useQuery({ ...demoThreadsQuery(), enabled: isDemo && demoRole !== null });
@@ -45,17 +46,17 @@ export function DashboardShell({ account, children }: DashboardShellProps) {
         .map((thread) => demoRole === "student"
           ? {
               id: thread.id,
-              titleAr: "رد المندوب وصل",
-              titleEn: "A representative replied",
+              titleAr: "رد الليدر وصل",
+              titleEn: "The cohort leader replied",
               bodyAr: thread.title,
               bodyEn: thread.title,
             }
           : {
               id: thread.id,
-              titleAr: thread.urgent ? "طلب طالب عاجل" : "طلب جديد يحتاج ردك",
-              titleEn: thread.urgent ? "Urgent student request" : "New request needs your reply",
-              bodyAr: thread.title,
-              bodyEn: thread.title,
+              titleAr: thread.urgent ? "طلب عاجل" : "طلب جديد يحتاج ردك",
+              titleEn: thread.urgent ? "Urgent request" : "New request needs your reply",
+              bodyAr: `${thread.authorName} — ${thread.title}`,
+              bodyEn: `${thread.authorName} — ${thread.title}`,
             });
   const visibleDemoNotifications = pinnedDemo ?? demoNotifications;
   const markDemoReadFn = useServerFn(markDemoThreadsRead);
@@ -72,7 +73,11 @@ export function DashboardShell({ account, children }: DashboardShellProps) {
     ? demoNotifications.length
     : notifications.data?.filter((item) => !item.readAt).length ?? 0;
   const nav = [
-    ...(account.role === "student" ? [{ to: "/app" as const, label: pick("مشاكلي", "My tickets"), icon: FileText }] : []),
+    ...(account.role === "student" || account.role === "rep" ? [{
+      to: "/app" as const,
+      label: account.role === "rep" ? pick("طلباتي", "My requests") : pick("مشاكلي", "My tickets"),
+      icon: FileText,
+    }] : []),
     ...(account.role !== "student" ? [{ to: "/rep" as const, label: pick("صندوق الدفعة", "Cohort inbox"), icon: Inbox }] : []),
     ...(account.role === "admin" ? [{ to: "/admin" as const, label: pick("الإدارة", "Administration"), icon: ShieldCheck }] : []),
   ];
@@ -80,7 +85,7 @@ export function DashboardShell({ account, children }: DashboardShellProps) {
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
-    localStorage.removeItem("sanad_demo_role");
+    clearDemoIdentity();
     if (!isDemo) await supabase.auth.signOut();
     await navigate({ to: "/auth", replace: true });
   }
@@ -91,7 +96,13 @@ export function DashboardShell({ account, children }: DashboardShellProps) {
         <Brand inverse />
         <div className="mt-8 rounded-2xl bg-white/5 p-4">
           <p className="truncate text-sm font-semibold">{account.fullName}</p>
-          <p className="mt-1 text-xs text-navy-foreground/60">{account.cohortName ?? pick("دفعة تجريبية", "Demo cohort")}</p>
+          <p className="mt-1 text-xs text-navy-foreground/60">
+            {account.cohortName ?? (account.role === "rep"
+              ? pick("ليدر الدفعة", "Cohort leader")
+              : account.role === "student"
+                ? pick("طالب", "Student")
+                : pick("مسؤول", "Admin"))}
+          </p>
         </div>
         <nav className="mt-8 space-y-2" aria-label={pick("التنقل الرئيسي", "Main navigation")}>
           {nav.map((item) => (

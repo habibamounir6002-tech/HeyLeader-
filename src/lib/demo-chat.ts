@@ -2,10 +2,13 @@ export type DemoMessageRole = "student" | "ai" | "rep";
 
 export type DemoThreadStatus = "ai_answered" | "needs_rep" | "answered";
 
+export type DemoAuthorRole = "student" | "rep";
+
 export type DemoChatMessage = {
   id: string;
   role: DemoMessageRole;
   text: string;
+  authorName: string | null;
   createdAt: string;
 };
 
@@ -13,6 +16,8 @@ export type DemoChatThread = {
   id: string;
   title: string;
   details: string;
+  authorName: string;
+  authorRole: DemoAuthorRole;
   urgent: boolean;
   status: DemoThreadStatus;
   studentReadAt: string | null;

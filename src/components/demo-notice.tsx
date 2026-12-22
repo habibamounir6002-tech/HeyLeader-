@@ -9,8 +9,8 @@ export function DemoNotice({ compact = false }: { compact?: boolean }) {
       <p>
         <strong>{pick("نسخة تجريبية — ", "Demo — ")}</strong>
         {pick(
-          compact ? "لا تدخل بيانات شخصية حقيقية." : "لا تدخل بيانات شخصية حقيقية. البيانات هنا وهمية، وقد تستخدم Google النصوص لتحسين منتجاتها في الباقة المجانية.",
-          compact ? "Do not enter real personal data." : "Do not enter real personal data. All records are fake, and Google's free tier may use prompts to improve its products.",
+          compact ? "الدخول بالاسم والدور فقط بدون كلمة سر." : "الدخول بالاسم والدور فقط بدون كلمة سر. الرسايل بتتحفظ في قاعدة البيانات وتظهر على كل الأجهزة. متحطش بيانات حساسة.",
+          compact ? "Sign in with a name and role only, no password." : "Sign in with a name and role only, no password. Messages are saved to the database and synced across devices. Do not enter sensitive data.",
         )}
       </p>
     </div>

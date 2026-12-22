@@ -37,7 +37,7 @@ export function LandingSections() {
             <p className="text-sm font-semibold text-muted-foreground">{pick("لمناديب الدفعة", "For cohort reps")}</p>
             <h2 className="mt-4 text-balance-ar text-4xl font-semibold sm:text-5xl">{pick("وقتك للمشاكل التي تحتاجك فعلًا.", "Your time for the problems that truly need you.")}</h2>
             <p className="mt-6 max-w-lg text-lg text-muted-foreground">{pick("صندوق واحد يرتب العاجل أولًا، ويجمع التكرار، ويحفظ الإجراءات التي راجعتها بنفسك.", "One inbox prioritizes urgency, groups repetition, and keeps the procedures you verified yourself.")}</p>
-            <Button asChild size="lg" className="mt-8 rounded-full"><Link to="/auth">{pick("ادخل كمندوب", "Enter as a rep")}<ArrowUpLeft className="rtl-flip" /></Link></Button>
+            <Button asChild size="lg" className="mt-8 rounded-full"><Link to="/auth">{pick("ادخل كليدر الدفعة", "Enter as cohort leader")}<ArrowUpLeft className="rtl-flip" /></Link></Button>
           </div>
           <div className="rounded-3xl bg-secondary p-5 sm:p-8">
             <div className="rounded-2xl bg-card p-5 shadow-lg">
@@ -66,7 +66,7 @@ export function LandingSections() {
           <Accordion type="single" collapsible className="w-full">
             {[
               [pick("هل HeyLeader يخترع الإجابات؟", "Does HeyLeader invent answers?"), pick("لا. الإرشاد يأتي من دليل راجعه المندوب، والمشاكل قيد الحل تأتي من قائمة معروفة. أي حالة أخرى تذهب للمندوب.", "No. Guidance comes from a rep-verified directory and known issues. Everything else goes to a rep.")],
-              [pick("هل البيانات هنا حقيقية؟", "Is the data real?"), pick("لا، هذه نسخة تجريبية ببيانات وهمية. لا تكتب بيانات شخصية حقيقية.", "No. This demo uses fake data. Never enter real personal information.")],
+              [pick("هل البيانات هنا حقيقية؟", "Is the data real?"), pick("الدخول تجريبي بالاسم والدور فقط بدون كلمة سر، والرسايل بتتحفظ في قاعدة البيانات. متحطش بيانات حساسة.", "Sign-in is demo-only with a name and role, no password, and messages are stored in the database. Do not enter sensitive data.")],
               [pick("هل ترسلون واتساب أو رسائل نصية؟", "Do you send WhatsApp or SMS?"), pick("لا. كل التنبيهات داخل الموقع فقط في هذه النسخة.", "No. All notifications are in-app only in this demo.")],
               [pick("هل يدعم العربي والإنجليزي؟", "Does it support Arabic and English?"), pick("نعم، الواجهة والردود تدعم اللغتين مع اتجاه كامل من اليمين لليسار.", "Yes. Both interface and replies support Arabic and English with full RTL/LTR layouts.")],
             ].map(([question, answer], index) => (

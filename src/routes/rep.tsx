@@ -6,30 +6,38 @@ import { useServerFn } from "@tanstack/react-start";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { useLocale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { demoThreadsQuery } from "@/lib/queries";
 import { replyToDemoThread } from "@/lib/demo-chat.functions";
 import type { DemoChatThread } from "@/lib/demo-chat";
+import { DEMO_ROLE_KEY, readDemoName, saveDemoName } from "@/lib/demo-identity";
+
+type RepView = "inbox" | "history";
 
 function RepresentativeApp() {
   const { pick } = useLocale();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [ready, setReady] = useState(false);
+  const [view, setView] = useState<RepView>("inbox");
+  const [name, setName] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reply, setReply] = useState("");
   const [replyError, setReplyError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (localStorage.getItem("sanad_demo_role") !== "rep") {
+    if (localStorage.getItem(DEMO_ROLE_KEY) !== "rep") {
       void navigate({ to: "/auth", replace: true });
       return;
     }
+    setName(readDemoName());
     setReady(true);
   }, [navigate]);
 
   const threadsQuery = useQuery({ ...demoThreadsQuery(), enabled: ready });
   const threads = threadsQuery.data ?? [];
+  const authorName = name.trim();
 
   const replyFn = useServerFn(replyToDemoThread);
   const sendReplyMutation = useMutation({
@@ -50,30 +58,74 @@ function RepresentativeApp() {
   if (!ready) return null;
   const account = {
     id: "demo-rep",
-    fullName: pick("ندى محمود", "Nada Mahmoud"),
+    fullName: authorName || pick("ليدر الدفعة", "Cohort leader"),
     cohortId: "demo-cohort",
-    cohortName: pick("دفعة تجريبية", "Demo cohort"),
+    cohortName: null,
     role: "rep" as const,
     isDemo: true,
     preferredLanguage: "ar" as const,
   };
-  const needsRepThreads = threads.filter((thread) => thread.status === "needs_rep");
-  const selected = needsRepThreads.find((thread) => thread.id === selectedId) ?? needsRepThreads[0] ?? null;
+  const inboxThreads = threads.filter((thread) => thread.status === "needs_rep");
+  const historyThreads = threads.filter((thread) => thread.status !== "needs_rep");
+  const listedThreads = view === "inbox" ? inboxThreads : historyThreads;
+  const selected = listedThreads.find((thread) => thread.id === selectedId) ?? listedThreads[0] ?? null;
+  const statusLabel = (thread: DemoChatThread) => thread.status === "answered"
+    ? pick("تم الرد", "Answered")
+    : thread.status === "ai_answered"
+      ? pick("إجابة فورية", "Instant answer")
+      : pick("بانتظار الرد", "Waiting");
 
   function sendReply() {
     const text = reply.trim();
     if (!selected || !text || sendReplyMutation.isPending) return;
+    if (!authorName) {
+      setReplyError(pick("اكتب اسمك الأول قبل إرسال الرد.", "Enter your name before sending the reply."));
+      return;
+    }
+    saveDemoName(authorName);
     setReplyError(null);
-    sendReplyMutation.mutate({ data: { threadId: selected.id, body: text } });
+    sendReplyMutation.mutate({ data: { threadId: selected.id, body: text, name: authorName } });
   }
 
   return (
     <DashboardShell account={account}>
-      <p className="text-sm font-semibold text-muted-foreground">{pick("صندوق الدفعة", "Cohort inbox")}</p>
-      <h1 className="mt-2 text-3xl font-semibold">{pick("المشكلات الواردة", "Incoming tickets")}</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold text-muted-foreground">{pick("صندوق الدفعة", "Cohort inbox")}</p>
+          <h1 className="mt-2 text-3xl font-semibold">
+            {view === "inbox" ? pick("المشكلات الواردة", "Incoming tickets") : pick("History", "History")}
+          </h1>
+        </div>
+        <div className="flex gap-1 rounded-full border bg-card p-1" role="tablist" aria-label={pick("نوع القائمة", "List view")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === "inbox"}
+            onClick={() => {
+              setView("inbox");
+              setSelectedId(null);
+            }}
+            className={`rounded-full px-4 py-2 text-sm font-medium transition ${view === "inbox" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}
+          >
+            {pick("الواردة", "Inbox")} ({inboxThreads.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === "history"}
+            onClick={() => {
+              setView("history");
+              setSelectedId(null);
+            }}
+            className={`rounded-full px-4 py-2 text-sm font-medium transition ${view === "history" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}
+          >
+            History ({historyThreads.length})
+          </button>
+        </div>
+      </div>
       <div className="mt-8 grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
         <aside className="space-y-3">
-          {needsRepThreads.map((thread) => (
+          {listedThreads.map((thread) => (
             <button
               key={thread.id}
               type="button"
@@ -82,8 +134,16 @@ function RepresentativeApp() {
             >
               <div className="flex items-center justify-between gap-3">
                 <p className="line-clamp-2 text-sm font-semibold">{thread.title}</p>
-                {thread.urgent && <span className="rounded-full bg-danger/10 px-2 py-1 text-xs text-danger">{pick("عاجل", "Urgent")}</span>}
+                {thread.urgent && view === "inbox" && (
+                  <span className="rounded-full bg-danger/10 px-2 py-1 text-xs text-danger">{pick("عاجل", "Urgent")}</span>
+                )}
+                {view === "history" && (
+                  <span className="shrink-0 rounded-full bg-secondary px-2 py-1 text-xs text-muted-foreground">{statusLabel(thread)}</span>
+                )}
               </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {thread.authorRole === "rep" ? pick("ليدر الدفعة", "Cohort leader") : pick("طالب", "Student")} · {thread.authorName}
+              </p>
               <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{thread.details}</p>
             </button>
           ))}
@@ -93,13 +153,26 @@ function RepresentativeApp() {
           {selected ? (
             <>
               <header className="border-b px-5 py-4">
-                <p className="text-xs text-muted-foreground">{pick("طلب الطالب", "Student request")}</p>
-                <h2 className="mt-1 font-semibold">{selected.title}</h2>
+                <p className="text-xs text-muted-foreground">
+                  {selected.authorRole === "rep" ? pick("طلب من ليدر الدفعة", "Cohort leader request") : pick("طلب الطالب", "Student request")} · {selected.authorName}
+                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <h2 className="font-semibold">{selected.title}</h2>
+                  <span className="rounded-full bg-secondary px-2 py-1 text-xs text-muted-foreground">{statusLabel(selected)}</span>
+                </div>
               </header>
               <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
                 {selected.messages.map((message) => (
                   <div key={message.id} className={message.role === "student" ? "ms-auto max-w-[85%]" : "me-auto max-w-[85%]"}>
-                    <p className="mb-1 text-xs text-muted-foreground">{message.role === "student" ? pick("الطالب", "Student") : message.role === "rep" ? pick("أنت", "You") : pick("HeyLeader", "HeyLeader")}</p>
+                    <p className="mb-1 text-xs text-muted-foreground">
+                      {message.role === "student"
+                        ? message.authorName || selected.authorName || pick("الطالب", "Student")
+                        : message.role === "rep"
+                          ? message.authorName
+                            ? pick(`ليدر الدفعة — ${message.authorName}`, `Cohort leader — ${message.authorName}`)
+                            : pick("ليدر الدفعة", "Cohort leader")
+                          : pick("HeyLeader", "HeyLeader")}
+                    </p>
                     <div className={
                       message.role === "student"
                         ? "rounded-2xl bg-primary px-4 py-3 text-sm text-primary-foreground"
@@ -110,26 +183,47 @@ function RepresentativeApp() {
                   </div>
                 ))}
               </div>
-              <div className="border-t p-4">
-                {replyError && <p className="mb-2 text-xs text-danger">{replyError}</p>}
-                <div className="rounded-2xl border bg-background p-2">
-                  <Textarea
-                    value={reply}
-                    onChange={(event) => setReply(event.target.value)}
-                    placeholder={pick("اكتب ردًا للطالب…", "Write a reply to the student…")}
-                    className="min-h-20 resize-none border-0 shadow-none focus-visible:ring-0"
-                    maxLength={4000}
-                    aria-label={pick("رد المندوب", "Representative reply")}
-                  />
-                  <Button type="button" size="sm" className="ms-auto mt-2 rounded-full" onClick={sendReply} disabled={!reply.trim() || sendReplyMutation.isPending}>
-                    {pick("إرسال للطالب", "Send to student")}<Send className="size-4 rtl-flip" />
-                  </Button>
+              {view === "inbox" ? (
+                <div className="border-t p-4">
+                  {replyError && <p className="mb-2 text-xs text-danger">{replyError}</p>}
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                    <label htmlFor="rep-reply-name" className="text-xs font-medium text-muted-foreground">{pick("اسمك", "Your name")}</label>
+                    <Input
+                      id="rep-reply-name"
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                      onBlur={() => saveDemoName(name)}
+                      placeholder={pick("اكتب اسمك…", "Enter your name…")}
+                      autoComplete="name"
+                      maxLength={120}
+                      className="h-9 max-w-xs rounded-xl bg-background text-sm"
+                    />
+                  </div>
+                  <div className="rounded-2xl border bg-background p-2">
+                    <Textarea
+                      value={reply}
+                      onChange={(event) => setReply(event.target.value)}
+                      placeholder={pick("اكتب ردًا للطالب…", "Write a reply to the student…")}
+                      className="min-h-20 resize-none border-0 shadow-none focus-visible:ring-0"
+                      maxLength={4000}
+                      aria-label={pick("رد الليدر", "Leader reply")}
+                    />
+                    <Button type="button" size="sm" className="ms-auto mt-2 rounded-full" onClick={sendReply} disabled={!reply.trim() || !authorName || sendReplyMutation.isPending}>
+                      {pick("إرسال للطالب", "Send to student")}<Send className="size-4 rtl-flip" />
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="border-t px-5 py-4 text-xs text-muted-foreground">
+                  {pick("محادثة في الـ History — للقراءة فقط.", "History conversation — read only.")}
+                </div>
+              )}
             </>
           ) : (
             <div className="grid flex-1 place-items-center p-8 text-center text-muted-foreground">
-              {pick("لا توجد طلبات تحتاج رد مندوبًا الآن.", "No requests need a representative reply right now.")}
+              {view === "inbox"
+                ? pick("لا توجد طلبات تحتاج ردًا الآن.", "No requests need a reply right now.")
+                : pick("لا يوجد History لسه.", "No history yet.")}
             </div>
           )}
         </section>

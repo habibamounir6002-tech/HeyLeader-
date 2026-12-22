@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, GraduationCap, ShieldCheck, UserRoundCheck } from "lucide-react";
@@ -5,7 +6,13 @@ import { Brand } from "@/components/brand";
 import { DemoNotice } from "@/components/demo-notice";
 import { LanguageToggle } from "@/components/locale-controls";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import type { Role } from "@/lib/domain";
+import {
+  DEMO_ROLE_KEY,
+  readDemoName,
+  saveDemoName,
+} from "@/lib/demo-identity";
 import { useLocale } from "@/lib/i18n";
 
 const demoRoles: Array<{
@@ -27,10 +34,10 @@ const demoRoles: Array<{
   {
     role: "rep",
     icon: UserRoundCheck,
-    titleAr: "دخول كمندوب دفعة",
-    titleEn: "Enter as a cohort rep",
-    bodyAr: "راجع الصندوق وحدّث حالات الشكاوى",
-    bodyEn: "Review the inbox and update ticket states",
+    titleAr: "دخول كليدر الدفعة",
+    titleEn: "Enter as cohort leader",
+    bodyAr: "راجع الوارد، شوف الـ History، ورد على الطلبات",
+    bodyEn: "Review the inbox, open History, and reply to requests",
   },
   {
     role: "admin",
@@ -46,9 +53,16 @@ function AuthPage() {
   const { pick } = useLocale();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [name, setName] = useState("");
+  useEffect(() => {
+    setName(readDemoName());
+  }, []);
   const signIn = useMutation({
-    mutationFn: async (role: Role) => {
-      localStorage.setItem("sanad_demo_role", role);
+    mutationFn: async ({ role, name: rawName }: { role: Role; name: string }) => {
+      const trimmed = rawName.trim();
+      if (!trimmed) throw new Error("Name is required");
+      localStorage.setItem(DEMO_ROLE_KEY, role);
+      saveDemoName(trimmed);
       return role;
     },
     onSuccess: async (role) => {
@@ -72,20 +86,34 @@ function AuthPage() {
         <section className="w-full max-w-3xl text-center">
           <p className="text-sm font-semibold text-muted-foreground">{pick("نسخة تجريبية", "Demo workspace")}</p>
           <h1 className="mt-3 text-balance-ar text-4xl font-semibold sm:text-5xl">
-            {pick("اختر الدور الذي تريد تجربته", "Choose the role you want to try")}
+            {pick("اكتب اسمك واختر دورك", "Enter your name and choose your role")}
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-            {pick("بيانات تجريبية فقط. لا تحتاج حسابًا حقيقيًا.", "Demo data only. No real account required.")}
+            {pick("الاسم هيتحفظ مع مشكلتك وردودك عشان الكل يعرف مين بيكلم مين.", "Your name is saved with your problems and replies so everyone knows who is speaking.")}
           </p>
-          <div className="mt-10 grid gap-4 sm:grid-cols-3">
+          <div className="mx-auto mt-8 max-w-md text-start">
+            <label htmlFor="demo-name" className="mb-2 block text-sm font-medium">
+              {pick("اسمك", "Your name")}
+            </label>
+            <Input
+              id="demo-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={pick("اكتب اسمك هنا…", "Write your name here…")}
+              autoComplete="name"
+              maxLength={120}
+              className="h-12 rounded-2xl bg-card px-4 text-base"
+            />
+          </div>
+          <div className="mt-6 grid gap-4 sm:grid-cols-3">
             {demoRoles.map((item) => {
               const Icon = item.icon;
               return (
                 <button
                   key={item.role}
                   type="button"
-                  disabled={signIn.isPending}
-                  onClick={() => signIn.mutate(item.role)}
+                  disabled={signIn.isPending || !name.trim()}
+                  onClick={() => signIn.mutate({ role: item.role, name })}
                   className="group rounded-3xl border bg-card p-6 text-start shadow-sm transition hover:-translate-y-1 hover:border-primary/30 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <span className="grid size-12 place-items-center rounded-2xl bg-lime text-lime-foreground">
@@ -103,6 +131,11 @@ function AuthPage() {
               );
             })}
           </div>
+          {!name.trim() && (
+            <p className="mt-4 text-sm text-muted-foreground">
+              {pick("اكتب اسمك الأول عشان تقدر تدخل.", "Enter your name first to continue.")}
+            </p>
+          )}
           {signIn.isError && (
             <p className="mt-5 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
               {pick("تعذر تسجيل الدخول التجريبي. حاول مرة أخرى.", "Demo sign-in failed. Please try again.")}
