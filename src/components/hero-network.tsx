@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { gsap, ScrollTrigger } from "@/lib/gsap";
+import { gsap, ScrollTrigger, ensureGsapPlugins } from "@/lib/gsap";
 
 export default function HeroNetwork() {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -8,6 +8,7 @@ export default function HeroNetwork() {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    ensureGsapPlugins();
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 100);
     camera.position.z = 8;

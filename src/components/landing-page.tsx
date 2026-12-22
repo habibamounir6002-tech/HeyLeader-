@@ -24,7 +24,8 @@ export function LandingPage() {
   const { pick, locale } = useLocale();
   useEffect(() => {
     let cleanup: (() => void) | undefined;
-    void import("@/lib/gsap").then(({ gsap }) => {
+    void import("@/lib/gsap").then(({ gsap, ensureGsapPlugins }) => {
+      ensureGsapPlugins();
       const context = gsap.context(() => {
         const media = gsap.matchMedia();
         media.add("(prefers-reduced-motion: no-preference)", () => {
